@@ -52,6 +52,8 @@ class CbiCpiReleaseTests(unittest.TestCase):
         self.assertEqual(monthly["2026-09-22"], 3.9)
         self.assertEqual(yoy["2026-08-22"], 84.4)
         self.assertEqual(yoy["2026-09-22"], 83.8)
+        self.assertEqual(monthly["2026-11-21"], 4.6)
+        self.assertEqual(yoy["2026-11-21"], 85.8)
         self.assertEqual(monthly["2026-04-20"], 7.0)
         self.assertEqual(yoy["2026-04-20"], 67.0)
 
@@ -77,7 +79,7 @@ class CbiCpiReleaseTests(unittest.TestCase):
                             (row["date"], row["value"], row["source_record_id"], row["published_at"]),
                         )
                 result = module.import_cpi_release()
-                self.assertEqual(result["observations"], 25)
+                self.assertEqual(result["observations"], 29)
                 with database() as connection:
                     items = connection.execute(
                         "SELECT id, frequency, unit FROM series WHERE id LIKE 'cpi-%-cbi' ORDER BY id"
@@ -88,9 +90,9 @@ class CbiCpiReleaseTests(unittest.TestCase):
                         "SELECT series_id, observed_on, value FROM observations "
                         "WHERE series_id IN ('cpi-mom-cbi', 'cpi-yoy-cbi') ORDER BY series_id, observed_on"
                     ).fetchall()
-                    self.assertEqual(len(rows), 25)
-                    self.assertEqual(sum(row["series_id"] == "cpi-mom-cbi" for row in rows), 18)
-                    self.assertEqual(sum(row["series_id"] == "cpi-yoy-cbi" for row in rows), 7)
+                    self.assertEqual(len(rows), 29)
+                    self.assertEqual(sum(row["series_id"] == "cpi-mom-cbi" for row in rows), 20)
+                    self.assertEqual(sum(row["series_id"] == "cpi-yoy-cbi" for row in rows), 9)
         finally:
             directory.cleanup()
 

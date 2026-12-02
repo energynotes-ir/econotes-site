@@ -26,6 +26,13 @@ VERIFIED_QUOTES = [
         "source_url": "https://www.tasnimnews.ir/fa/news/1405/08/30/3754123/%D8%AD%D9%88%D8%A7%D9%84%D9%87-%D8%AF%D9%84%D8%A7%D8%B1-%D8%A8%D9%87-194-%D9%87%D8%B2%D8%A7%D8%B1-%D8%AA%D9%88%D9%85%D8%A7%D9%86-%D8%B1%D8%B3%DB%8C%D8%AF/amp",
         "published_at": "2026-11-21T09:29:00+00:00",
     },
+    {
+        "jalali": "1405/09/09",
+        "buy_rial": 1_953_720,
+        "sell_rial": 1_971_463,
+        "source_url": "https://www.tasnimnews.ir/fa/news/1405/09/09/3761576/",
+        "published_at": "2026-11-30T12:00:00+03:30",
+    },
 ]
 SERIES = {
     "usd-official": {

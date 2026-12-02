@@ -30,6 +30,9 @@ _HEADLINES = (
      "published_on": (1405, 7, 4), "source_record_id": "cbi-release-36185"},
     {"jalali_month": (1405, 7), "m2m": 4.6, "yoy": 83.5,
      "published_on": (1405, 8, 19), "source_record_id": "cbi-release-36735"},
+    {"jalali_month": (1405, 8), "m2m": 4.6, "yoy": 85.8,
+     "published_on": (1405, 9, 8), "source_record_id": "cbi-release-3761034",
+     "source_url": "https://newsmedia.tasnimnews.ir/fa/news/1405/09/08/3761034/"},
 )
 
 
@@ -113,8 +116,9 @@ def release_observations(index_rows: list[dict] | None = None) -> dict[str, list
             rows[series_id][observed_on] = {
                 "date": observed_on,
                 "value": item[field],
-                "source_record_id": item["source_record_id"],
+                "source_record_id": item.get("source_url", item["source_record_id"]),
                 "published_at": f"{published_on}T12:00:00+03:30",
+                **({"source_url": item["source_url"]} if item.get("source_url") else {}),
             }
     return {
         series_id: [series_rows[date] for date in sorted(series_rows)]
