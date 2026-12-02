@@ -33,6 +33,13 @@ VERIFIED_QUOTES = [
         "source_url": "https://www.tasnimnews.ir/fa/news/1405/09/09/3761576/",
         "published_at": "2026-11-30T12:00:00+03:30",
     },
+    {
+        "jalali": "1405/09/10",
+        "buy_rial": 1_957_620,
+        "sell_rial": 1_975_400,
+        "source_url": "https://www.tasnimnews.ir/fa/news/1405/09/10/3762589/",
+        "published_at": "2026-12-01T12:00:00+03:30",
+    },
 ]
 SERIES = {
     "usd-official": {
