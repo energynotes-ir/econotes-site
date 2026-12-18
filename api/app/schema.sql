@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS observations (
   value REAL NOT NULL,
   symbol TEXT,
   source_record_id TEXT,
+  source_published_at TEXT,
+  retrieved_at TEXT,
   published_at TEXT NOT NULL,
   PRIMARY KEY (series_id, observed_on)
 );

@@ -2,27 +2,50 @@
 
 import { useState } from "react";
 import PairAnalysis from "./pair-analysis";
-import RiskDesk from "./risk-desk";
 import ScenarioDesk from "./scenario-desk";
-import { formatNumber, periodPoints, riskIds, type Series } from "@/lib/data";
+import { formatNumber, groups, periodPoints, riskIds, type Series } from "@/lib/data";
+import { relationshipSeries } from "@/lib/analytics";
 import { useEvents } from "@/lib/use-events";
+import ResearchCases from "./research-cases";
+import type { ResearchCaseId } from "@/lib/app-route";
 
-export type MacroAnalysisSubview = "risk" | "relationships" | "scenario";
+export type MacroAnalysisSubview = "cases" | "relationships" | "scenario";
 
 const subviews: { id: MacroAnalysisSubview; label: string }[] = [
-  { id: "risk", label: "ریسک" },
-  { id: "relationships", label: "همبستگی" },
+  { id: "cases", label: "پرونده‌های پژوهشی" },
+  { id: "relationships", label: "روابط" },
   { id: "scenario", label: "سناریو" },
 ];
 
-const windows = [30, 60, 120];
+function GroupedSeriesOptions({ items }: { items: Series[] }) {
+  return Object.entries(groups).map(([group, label]) => {
+    const matching = items.filter((item) => item.group === group);
+    return matching.length ? <optgroup key={group} label={label}>
+      {matching.map((item) => <option key={item.id} value={item.id}>{item.shortTitle}</option>)}
+    </optgroup> : null;
+  });
+}
 
 export default function MacroAnalysis({
   series,
-  initialSubview = "risk",
+  initialSubview = "cases",
+  caseId,
+  range,
+  snapshotAt,
+  onOpenCase,
+  onRangeChange,
+  onOpenSeries,
+  onToolChange,
 }: {
   series: Series[];
   initialSubview?: MacroAnalysisSubview;
+  caseId?: ResearchCaseId;
+  range: 3 | 12 | null | undefined;
+  snapshotAt: string | null;
+  onOpenCase: (id?: ResearchCaseId) => void;
+  onRangeChange: (range: 3 | 12 | null) => void;
+  onOpenSeries: (id: string) => void;
+  onToolChange: (subview: MacroAnalysisSubview) => void;
 }) {
   const [subview, setSubview] = useState(initialSubview);
   const [months, setMonths] = useState<number | null>(12);
@@ -31,13 +54,13 @@ export default function MacroAnalysis({
   const [regimeDriverId, setRegimeDriverId] = useState("usd-free");
   const [analysisPrimaryId, setAnalysisPrimaryId] = useState("tedpix");
   const [analysisComparisonId, setAnalysisComparisonId] = useState("usd-free");
-  const [riskLayout, setRiskLayout] = useState<"side-by-side" | "stacked">("side-by-side");
-  const [pairLeftId, setPairLeftId] = useState("tedpix");
-  const [pairRightId, setPairRightId] = useState("usd-free");
+  const [pairLeftId, setPairLeftId] = useState("usd-free");
+  const [pairRightId, setPairRightId] = useState("tedpix");
   const [scenarioMode, setScenarioMode] = useState<"one-period" | "persistent">("one-period");
   const [scenarioPeriods, setScenarioPeriods] = useState(6);
   const [shock, setShock] = useState(5);
   const { events, error: eventsError } = useEvents();
+  const windows = subview === "relationships" ? [12, 30, 60, 120] : [30, 60, 120];
 
   const scopedSeries = series.map((item) => ({
     ...item,
@@ -46,14 +69,9 @@ export default function MacroAnalysis({
   const marketOptions = riskIds
     .map((id) => scopedSeries.find((item) => item.id === id))
     .filter((item): item is Series => Boolean(item?.points.length));
-  const relationshipOptions = scopedSeries.filter((item) =>
-    item.points.length && (item.group !== "money" || item.id.startsWith("omo-")),
-  );
+  const relationshipOptions = relationshipSeries(scopedSeries);
   const market = (id: string) => marketOptions.find((item) => item.id === id) ?? marketOptions[0];
   const pairable = (id: string) => relationshipOptions.find((item) => item.id === id) ?? relationshipOptions[0];
-  const riskLeft = market(analysisPrimaryId);
-  const riskRight = marketOptions.find((item) => item.id === analysisComparisonId && item.id !== riskLeft?.id)
-    ?? marketOptions.find((item) => item.id !== riskLeft?.id);
   const pairLeft = pairable(pairLeftId);
   const pairRight = relationshipOptions.find((item) => item.id === pairRightId && item.id !== pairLeft?.id)
     ?? relationshipOptions.find((item) => item.id !== pairLeft?.id);
@@ -62,10 +80,10 @@ export default function MacroAnalysis({
     ?? marketOptions.find((item) => item.id !== scenarioTarget?.id);
 
   const leftOptions = subview === "relationships" ? relationshipOptions : marketOptions;
-  const currentLeftId = subview === "relationships" ? pairLeft?.id : subview === "scenario" ? scenarioTarget?.id : riskLeft?.id;
-  const currentRightId = subview === "relationships" ? pairRight?.id : subview === "scenario" ? scenarioDriver?.id : riskRight?.id;
-  const leftLabel = subview === "scenario" ? "شاخص هدف" : "شاخص اصلی";
-  const rightLabel = subview === "scenario" ? "متغیر محرک" : "مقایسه با";
+  const currentLeftId = subview === "relationships" ? pairLeft?.id : scenarioTarget?.id;
+  const currentRightId = subview === "relationships" ? pairRight?.id : scenarioDriver?.id;
+  const leftLabel = subview === "scenario" ? "شاخص هدف" : "سری اول";
+  const rightLabel = subview === "scenario" ? "متغیر محرک" : "سری دوم";
   const updateLeft = (value: string) => {
     if (subview === "relationships") {
       setPairLeftId(value);
@@ -87,23 +105,33 @@ export default function MacroAnalysis({
 
   return (
     <section className="macro-analysis" aria-label="تحلیل کلان">
-      <div className="page-intro compact macro-analysis-intro">
-        <div>
-          <div className="eyebrow"><span className="eyebrow-line" /> تحلیل کلان</div>
-          <h1>ریسک و رابطهٔ بازارها</h1>
-          <p>ریسک بازارها را بسنجید، همبستگی‌شان با متغیرهای کلان را ببینید و سناریوها را بر پایهٔ رابطهٔ تاریخی بررسی کنید.</p>
-        </div>
-      </div>
-
       <nav className="macro-analysis-tabs" aria-label="بخش‌های تحلیل کلان">
         {subviews.map(({ id, label }) => (
-          <button key={id} type="button" aria-pressed={subview === id} className={subview === id ? "selected" : ""} onClick={() => setSubview(id)}>
+          <button key={id} type="button" aria-pressed={subview === id} className={subview === id ? "selected" : ""} onClick={() => { setSubview(id); onToolChange(id); if (id !== "relationships" && windowSize === 12) setWindowSize(30); }}>
             {label}
           </button>
         ))}
       </nav>
 
-      <div className="panel macro-analysis-controls">
+      {subview !== "cases" && <div className="page-intro compact macro-analysis-intro">
+        <div>
+          <div className="eyebrow"><span className="eyebrow-line" /> تحلیل کلان</div>
+          <h1>ابزارهای تحلیل کلان</h1>
+          <p>ابزارهای عمومی برای کاوش تکمیلی؛ نتایج این بخش جای خروجی ثابت پرونده‌های پژوهشی را نمی‌گیرند.</p>
+        </div>
+      </div>}
+
+      {subview === "cases" && <ResearchCases
+        series={series}
+        snapshotAt={snapshotAt}
+        caseId={caseId}
+        range={range}
+        onOpenCase={onOpenCase}
+        onRangeChange={onRangeChange}
+        onOpenSeries={onOpenSeries}
+      />}
+
+      {subview !== "cases" && <div className="panel macro-analysis-controls">
         <div className="macro-control-period">
           <span className="macro-control-label">بازهٔ زمانی</span>
           <div className="period-tabs" aria-label="دورهٔ تحلیل">
@@ -114,8 +142,8 @@ export default function MacroAnalysis({
             ))}
           </div>
         </div>
-        <div><label htmlFor="macro-primary">{leftLabel}</label><div className="select-wrap"><select id="macro-primary" value={currentLeftId ?? ""} onChange={(event) => updateLeft(event.target.value)}>{leftOptions.map((item) => <option key={item.id} value={item.id}>{item.shortTitle}</option>)}</select></div></div>
-        <div><label htmlFor="macro-secondary">{rightLabel}</label><div className="select-wrap"><select id="macro-secondary" value={currentRightId ?? ""} onChange={(event) => updateRight(event.target.value)}>{leftOptions.filter((item) => item.id !== currentLeftId).map((item) => <option key={item.id} value={item.id}>{item.shortTitle}</option>)}</select></div></div>
+        <div><label htmlFor="macro-primary">{leftLabel}</label><div className="select-wrap"><select id="macro-primary" value={currentLeftId ?? ""} onChange={(event) => updateLeft(event.target.value)}><GroupedSeriesOptions items={leftOptions} /></select></div></div>
+        <div><label htmlFor="macro-secondary">{rightLabel}</label><div className="select-wrap"><select id="macro-secondary" value={currentRightId ?? ""} onChange={(event) => updateRight(event.target.value)}><GroupedSeriesOptions items={leftOptions.filter((item) => item.id !== currentLeftId)} /></select></div></div>
         <div className="macro-window-control"><span className="macro-control-label">{subview === "relationships" ? "پنجرهٔ همبستگی" : "پنجرهٔ محاسبه"}</span><div className="period-tabs" aria-label="پنجرهٔ محاسبه">{windows.map((value) => <button key={value} type="button" className={windowSize === value ? "selected" : ""} onClick={() => setWindowSize(value)}>{formatNumber(value)}</button>)}</div></div>
         {subview === "relationships" && (
           <>
@@ -129,22 +157,8 @@ export default function MacroAnalysis({
             </div>
           </>
         )}
-      </div>
+      </div>}
 
-      {subview === "risk" && riskLeft && (
-        <RiskDesk
-          series={scopedSeries}
-          showIntro={false}
-          showWindowControl={false}
-          windowSize={windowSize}
-          onWindowChange={setWindowSize}
-          selectedId={riskLeft.id}
-          onSelectedChange={updateLeft}
-          comparisonId={riskRight?.id}
-          layoutMode={riskLayout}
-          onLayoutModeChange={setRiskLayout}
-        />
-      )}
       {subview === "relationships" && pairLeft && pairRight && (
         <PairAnalysis
           series={scopedSeries}

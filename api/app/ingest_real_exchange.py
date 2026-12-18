@@ -157,11 +157,13 @@ def import_real_exchange_rate() -> dict:
                 )
                 connection.execute(
                     """INSERT INTO observations (series_id, observed_on, value, symbol,
-                                source_record_id, published_at) VALUES ('usd-real', ?, ?, ?, ?, ?)
+                                source_record_id, published_at, source_published_at, retrieved_at)
+                       VALUES ('usd-real', ?, ?, ?, ?, ?, NULL, ?)
                        ON CONFLICT(series_id, observed_on) DO UPDATE SET value=excluded.value,
                          symbol=excluded.symbol, source_record_id=excluded.source_record_id,
-                         published_at=excluded.published_at""",
-                    (row["date"], row["value"], row["symbol"], row["source_record_id"], fetched_at),
+                         published_at=excluded.published_at, source_published_at=NULL,
+                         retrieved_at=excluded.retrieved_at""",
+                    (row["date"], row["value"], row["symbol"], row["source_record_id"], fetched_at, fetched_at),
                 )
             connection.execute("UPDATE sources SET last_success_at=? WHERE id=?", (fetched_at, SOURCE_ID))
             connection.execute(

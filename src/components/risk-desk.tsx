@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { CircleHelp, Download } from "lucide-react";
 import Chart from "./chart";
-import { drawdownSpells, riskSummary, rollingRisk } from "@/lib/analytics";
+import { drawdownSpells, drawdowns, hasAdequateRiskTailSample, MIN_RISK_TAIL_SAMPLE_COUNT, riskHistoryDisplayValue, riskSummary, rollingRisk } from "@/lib/analytics";
 import { downloadCsv, formatDate, formatNumber, riskIds, type Series } from "@/lib/data";
 import { themeColors } from "@/lib/theme";
 
@@ -30,7 +30,7 @@ function riskHistoryPoints(
   );
   return history.slice(lastIncomplete + 1).map((point) => ({
     date: point.date,
-    value: point[key] ?? Number.NaN,
+    value: riskHistoryDisplayValue(point, key),
   }));
 }
 
@@ -87,6 +87,8 @@ export default function RiskDesk({
   const active = rows.find((row) => row.item.id === selected) ?? rows[0];
   const comparison = rows.find((row) => row.item.id === comparisonId && row.item.id !== active?.item.id);
   if (!active) return <div className="empty-state">هنوز دادهٔ کافی برای سنجش ریسک این شاخص‌ها نداریم.</div>;
+  const tailSampleCount = active.latestRisk?.tailSampleCount ?? 0;
+  const hasAdequateTailSample = hasAdequateRiskTailSample(tailSampleCount);
 
   const sharedDates = [...new Set([
     ...active.history.map((point) => point.date),
@@ -112,8 +114,8 @@ export default function RiskDesk({
         latestRisk?.tailSampleCount ?? "",
         latestRisk?.realizedVolatilityPct ?? "",
         latestRisk?.downsideSemideviationPct ?? "",
-        latestRisk?.historicalVaRPct ?? "",
-        latestRisk?.expectedShortfallPct ?? "",
+        latestRisk && hasAdequateRiskTailSample(latestRisk.tailSampleCount) ? latestRisk.historicalVaRPct ?? "" : "",
+        latestRisk && hasAdequateRiskTailSample(latestRisk.tailSampleCount) ? latestRisk.expectedShortfallPct ?? "" : "",
         stats.percentile ?? "",
         stats.currentDrawdown ?? "",
         stats.maxDrawdown ?? "",
@@ -211,38 +213,76 @@ export default function RiskDesk({
               <small>انحراف معیار بازده · {formatNumber(window)} مشاهده تا {formatDate(asOfDate)}</small>
             </article>
             <article className="panel">
-              <span>نیم‌انحراف نزولی</span>
-              <strong>{formatNumber(active.latestRisk?.downsideSemideviationPct ?? NaN, 2)}٪</strong>
-              <small>فقط بازده‌های زیر صفر؛ مخرج برابر کل پنجره است</small>
+              <span>افت جاری از قله · {active.item.shortTitle}</span>
+              <strong>{formatNumber(active.stats.currentDrawdown ?? NaN, 2)}٪</strong>
+              <small>فاصله از بیشترین سطح مشاهده‌شده تا {formatDate(asOfDate)}</small>
             </article>
             <article className="panel">
-              <div className="metric-title-with-help">
-                <span>VaR تاریخی ۹۵٪ / ES تاریخی ۹۵٪</span>
-                <details className="inline-help">
-                  <summary aria-label="تعریف VaR و ES"><CircleHelp size={14} aria-hidden="true" /></summary>
-                  <div className="inline-help-content" role="note">
-                    VaR برابر منفیِ صدک پنجم بازده‌هاست؛ ES منفیِ میانگین بازده‌های پایین‌تر از همان آستانه. مقدار منفی یعنی حتی این آستانه هم بازده مثبت بوده است.
-                  </div>
-                </details>
-              </div>
-              <strong>{formatNumber(active.latestRisk?.historicalVaRPct ?? NaN, 2)}٪ / {formatNumber(active.latestRisk?.expectedShortfallPct ?? NaN, 2)}٪</strong>
-              <small>دم شامل {formatNumber(active.latestRisk?.tailSampleCount ?? NaN)} بازده از {formatNumber(window)} مشاهده است</small>
+              <span>بیشترین افت تاریخی · {active.item.shortTitle}</span>
+              <strong>{formatNumber(active.stats.maxDrawdown ?? NaN, 2)}٪</strong>
+              <small>بیشترین فاصله از قله در تاریخچهٔ موجود</small>
             </article>
           </div>
 
-          <div className="risk-layout-toolbar">
-            <span className="macro-control-label">چیدمان نمودارها</span>
-            <div className="period-tabs" role="group" aria-label="چیدمان نمودارهای ریسک">
-              {(["side-by-side", "stacked"] as const).map((mode) => (
-                <button key={mode} type="button" aria-pressed={layout === mode} className={layout === mode ? "selected" : ""} onClick={() => changeLayoutMode(mode)}>
-                  {mode === "side-by-side" ? "کنار هم" : "زیر هم"}
-                </button>
-              ))}
-            </div>
+          <div className="risk-measure-grid risk-measure-grid-side-by-side">
+            <article className="panel risk-measure-panel">
+              <div className="panel-header">
+                <div><span className="panel-kicker">{active.item.shortTitle} · {formatNumber(window)} مشاهده</span><h3>{measures[0].title}</h3></div>
+                <span className="badge">درصد به‌ازای هر مشاهده</span>
+              </div>
+              <Chart points={riskHistoryPoints(active.history, "realizedVolatilityPct")} color={measures[0].color} height={270} area={false} unit="٪ به‌ازای هر مشاهده" sharedDates={sharedDates} syncGroup="macro-risk" />
+              <p className="risk-measure-note">برآورد در تواتر طبیعی سری؛ سالانه‌سازی نشده و فقط پنجرهٔ کامل نمایش داده می‌شود.</p>
+            </article>
+            <article className="panel risk-measure-panel">
+              <div className="panel-header">
+                <div><span className="panel-kicker">{active.item.shortTitle} · تاریخچهٔ کامل</span><h3>افت از قله</h3></div>
+                <span className="badge">درصد</span>
+              </div>
+              <Chart points={drawdowns(active.item.points)} color={themeColors.negative} height={270} area={false} unit="٪ افت از قله" />
+              <p className="risk-measure-note">فاصله از بیشترین سطح پیشین؛ شکاف‌های داده در نمودار حفظ می‌شوند.</p>
+            </article>
           </div>
-          <div className={`risk-measure-grid risk-measure-grid-${layout}`}>
-            {measures.map((measure) => (
-              <article className="panel risk-measure-panel" key={measure.key}>
+
+          <details className="panel risk-advanced-measures">
+            <summary>سنجه‌های تخصصی ریسک</summary>
+            <p className="panel-note">نیم‌انحراف فقط بازده‌های منفی را می‌سنجد. VaR و ES با روش تاریخی و دم ۵٪ محاسبه می‌شوند؛ در این پایلوت، برای دم کمتر از {formatNumber(MIN_RISK_TAIL_SAMPLE_COUNT)} مشاهده، مقدار و نمودار VaR/ES پنهان می‌ماند.</p>
+            <div className="analysis-summary risk-summary risk-summary-advanced">
+              <article className="panel">
+                <span>نیم‌انحراف نزولی</span>
+                <strong>{formatNumber(active.latestRisk?.downsideSemideviationPct ?? NaN, 2)}٪</strong>
+                <small>فقط بازده‌های زیر صفر؛ مخرج برابر کل پنجره است</small>
+              </article>
+              {hasAdequateTailSample ? <article className="panel">
+                <div className="metric-title-with-help">
+                  <span>VaR تاریخی ۹۵٪ / ES تاریخی ۹۵٪</span>
+                  <details className="inline-help">
+                    <summary aria-label="تعریف VaR و ES"><CircleHelp size={14} aria-hidden="true" /></summary>
+                    <div className="inline-help-content" role="note">
+                      VaR برابر منفیِ صدک پنجم بازده‌هاست؛ ES منفیِ میانگین بازده‌های پایین‌تر از همان آستانه. مقدار منفی یعنی حتی این آستانه هم بازده مثبت بوده است.
+                    </div>
+                  </details>
+                </div>
+                <strong>{formatNumber(active.latestRisk?.historicalVaRPct ?? NaN, 2)}٪ / {formatNumber(active.latestRisk?.expectedShortfallPct ?? NaN, 2)}٪</strong>
+                <small>دم شامل {formatNumber(tailSampleCount)} بازده از {formatNumber(window)} مشاهده است</small>
+              </article> : <article className="panel" role="note">
+                <span>VaR و ES تاریخی ۹۵٪</span>
+                <strong>نمونهٔ دم ناکافی</strong>
+                <small>{formatNumber(tailSampleCount)} مشاهده در دم؛ حداقل {formatNumber(MIN_RISK_TAIL_SAMPLE_COUNT)} مشاهده لازم است.</small>
+              </article>}
+            </div>
+            {hasAdequateTailSample && <div className="risk-layout-toolbar">
+              <span className="macro-control-label">چیدمان نمودارهای تخصصی</span>
+              <div className="period-tabs" role="group" aria-label="چیدمان نمودارهای تخصصی ریسک">
+                {(["side-by-side", "stacked"] as const).map((mode) => (
+                  <button key={mode} type="button" aria-pressed={layout === mode} className={layout === mode ? "selected" : ""} onClick={() => changeLayoutMode(mode)}>
+                    {mode === "side-by-side" ? "کنار هم" : "زیر هم"}
+                  </button>
+                ))}
+              </div>
+            </div>}
+            <div className={`risk-measure-grid risk-measure-grid-${layout}`}>
+              {measures.slice(1).filter((measure) => hasAdequateTailSample || (measure.key !== "historicalVaRPct" && measure.key !== "expectedShortfallPct")).map((measure) => (
+                <article className="panel risk-measure-panel" key={measure.key}>
                 <div className="panel-header">
                   <div><span className="panel-kicker">{active.item.shortTitle}{comparison ? ` و ${comparison.item.shortTitle}` : ""} · {formatNumber(window)} مشاهده</span><h3>{measure.title}</h3></div>
                   <span className="badge">درصد به‌ازای هر مشاهده</span>
@@ -266,9 +306,10 @@ export default function RiskDesk({
                 ) : (
                   <p className="risk-measure-note">برآورد در تواتر طبیعی سری؛ سالانه‌سازی نشده و فقط پنجره کامل نمایش داده می‌شود.</p>
                 )}
-              </article>
-            ))}
-          </div>
+                </article>
+              ))}
+            </div>
+          </details>
 
           <div className="panel risk-spells-panel">
             <div className="panel-header">

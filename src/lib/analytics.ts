@@ -2,6 +2,20 @@ import type { Point } from "./data";
 import type { Frequency } from "./data";
 
 export type PairedReturn = { date: string; left: number; right: number };
+export type ChangeTransform = "log-growth" | "difference";
+export type PairedChange = { date: string; left: number; right: number };
+export type LaggedCorrelation = { lag: number; count: number; value: number | null };
+export type SubperiodCorrelation = {
+  period: "first" | "second";
+  startDate: string | null;
+  endDate: string | null;
+  count: number;
+  correlation: number | null;
+};
+
+export function relationshipSeries<T extends { points: readonly Point[] }>(series: readonly T[]): T[] {
+  return series.filter((item) => item.points.length > 0);
+}
 
 export function variance(values: number[]): number | null {
   if (values.length < 2) return null;
@@ -95,6 +109,60 @@ export function alignedReturns(
   return pairs;
 }
 
+export function defaultChangeTransform(unit: string): ChangeTransform {
+  return /%|درصد/.test(unit) ? "difference" : "log-growth";
+}
+
+function changeBetween(previous: Point, current: Point, transform: ChangeTransform): number {
+  if (!Number.isFinite(previous.value) || !Number.isFinite(current.value)) return NaN;
+  if (transform === "difference") return current.value - previous.value;
+  if (previous.value <= 0 || current.value <= 0) return NaN;
+  return Math.log(current.value / previous.value) * 100;
+}
+
+/** Align native-frequency changes without carrying repeated chart values into estimation. */
+export function alignedChanges(
+  a: Point[],
+  b: Point[],
+  frequencyA: Frequency,
+  frequencyB: Frequency,
+  transformA: ChangeTransform,
+  transformB: ChangeTransform,
+): PairedChange[] {
+  const left = [...a].sort((x, y) => x.date.localeCompare(y.date));
+  const right = [...b].sort((x, y) => x.date.localeCompare(y.date));
+  if (!left.length || !right.length) return [];
+
+  let anchors: Point[];
+  if (frequencyA === "daily" && frequencyB === "daily") {
+    const rightDates = new Set(right.map((point) => point.date));
+    anchors = left.filter((point) => rightDates.has(point.date));
+  } else if (frequencyRank(frequencyA) === frequencyRank(frequencyB)) {
+    anchors = left.length <= right.length ? left : right;
+  } else {
+    anchors = frequencyRank(frequencyA) > frequencyRank(frequencyB) ? left : right;
+  }
+
+  const paired: PairedChange[] = [];
+  for (let index = 1; index < anchors.length; index += 1) {
+    const previousDate = anchors[index - 1].date;
+    const date = anchors[index].date;
+    const aPrevious = atOrBefore(left, previousDate);
+    const aCurrent = atOrBefore(left, date);
+    const bPrevious = atOrBefore(right, previousDate);
+    const bCurrent = atOrBefore(right, date);
+    if (!aPrevious || !aCurrent || !bPrevious || !bCurrent ||
+        aPrevious.date === aCurrent.date || bPrevious.date === bCurrent.date) continue;
+    if ((frequencyA === "daily" && Date.parse(date) - Date.parse(aCurrent.date) > 7 * 86_400_000) ||
+        (frequencyB === "daily" && Date.parse(date) - Date.parse(bCurrent.date) > 7 * 86_400_000)) continue;
+    const changeA = changeBetween(aPrevious, aCurrent, transformA);
+    const changeB = changeBetween(bPrevious, bCurrent, transformB);
+    if (!Number.isFinite(changeA) || !Number.isFinite(changeB)) continue;
+    paired.push({ date, left: changeA, right: changeB });
+  }
+  return paired;
+}
+
 export function correlation(left: number[], right: number[]): number | null {
   if (left.length < 2 || left.length !== right.length) return null;
   const meanLeft = left.reduce((sum, value) => sum + value, 0) / left.length;
@@ -106,17 +174,71 @@ export function correlation(left: number[], right: number[]): number | null {
   return denominator ? covariance / denominator : null;
 }
 
+/** Descriptive lead/lag correlations; a positive lag means left precedes right. */
+export function laggedCorrelationProfile(
+  paired: PairedChange[],
+  maxLag = 4,
+  minimumSamples = 10,
+): LaggedCorrelation[] {
+  if (!Number.isInteger(maxLag) || maxLag < 0) throw new RangeError("maxLag must be a non-negative integer");
+  if (!Number.isInteger(minimumSamples) || minimumSamples < 3) {
+    throw new RangeError("minimumSamples must be an integer of at least 3");
+  }
+  return Array.from({ length: maxLag + 1 }, (_, lag) => {
+    const count = Math.max(0, paired.length - lag);
+    const left = paired.slice(0, count).map((point) => point.left);
+    const right = paired.slice(lag).map((point) => point.right);
+    return {
+      lag,
+      count,
+      value: count >= minimumSamples ? correlation(left, right) : null,
+    };
+  });
+}
+
+/** Descriptive correlation in two chronological halves; this is not a break test. */
+export function splitCorrelationBySubperiod(
+  paired: PairedChange[],
+  minimumSamples = 30,
+): SubperiodCorrelation[] {
+  if (!Number.isInteger(minimumSamples) || minimumSamples < 2) {
+    throw new RangeError("minimumSamples must be an integer of at least 2");
+  }
+  const ordered = [...paired].sort((a, b) => a.date.localeCompare(b.date));
+  const midpoint = Math.floor(ordered.length / 2);
+  const segments: { period: SubperiodCorrelation["period"]; points: PairedChange[] }[] = [
+    { period: "first", points: ordered.slice(0, midpoint) },
+    { period: "second", points: ordered.slice(midpoint) },
+  ];
+  return segments.map(({ period, points }) => ({
+    period,
+    startDate: points[0]?.date ?? null,
+    endDate: points.at(-1)?.date ?? null,
+    count: points.length,
+    correlation: points.length >= minimumSamples
+      ? correlation(points.map((point) => point.left), points.map((point) => point.right))
+      : null,
+  }));
+}
+
+export function rollingCorrelationFromPairs(paired: PairedChange[], window: number): Point[] {
+  if (!Number.isInteger(window) || window < 2) throw new RangeError("window must be an integer of at least 2");
+  return paired.map((point, index) => {
+    const sample = paired.slice(Math.max(0, index - window + 1), index + 1);
+    return {
+      date: point.date,
+      value: sample.length < window
+        ? NaN
+        : correlation(sample.map((row) => row.left), sample.map((row) => row.right)) ?? NaN,
+    };
+  });
+}
+
 export function rollingCorrelation(
   a: Point[], b: Point[], window: number, frequencyA: Frequency = "daily", frequencyB: Frequency = "daily",
 ): Point[] {
   const aligned = alignedReturns(a, b, frequencyA, frequencyB);
-  return aligned.map((point, index) => {
-    const sample = aligned.slice(Math.max(0, index - window + 1), index + 1);
-    const value = sample.length < window
-      ? NaN
-      : correlation(sample.map((row) => row.left), sample.map((row) => row.right)) ?? NaN;
-    return { date: point.date, value };
-  });
+  return rollingCorrelationFromPairs(aligned, window);
 }
 
 export function drawdowns(points: Point[]): Point[] {
@@ -137,6 +259,30 @@ export type RollingRiskPoint = Point & {
   historicalVaRPct: number | null;
   expectedShortfallPct: number | null;
 };
+
+export const MIN_RISK_TAIL_SAMPLE_COUNT = 5;
+
+export function scatterChartData(points: Point[]) {
+  return points.filter((point) => Number.isFinite(point.value) && Number.isFinite(Date.parse(`${point.date}T00:00:00Z`))).map((point) => ({
+    value: [Date.parse(`${point.date}T00:00:00Z`), point.value] as [number, number],
+    pointDate: point.date,
+    pointLabel: point.symbol ?? "",
+  }));
+}
+
+/** Tail-loss measures are suitable for the pilot display only when at least five returns support the estimate. */
+export function hasAdequateRiskTailSample(tailSampleCount: number | null | undefined): boolean {
+  return tailSampleCount !== null && tailSampleCount !== undefined &&
+    Number.isInteger(tailSampleCount) && tailSampleCount >= MIN_RISK_TAIL_SAMPLE_COUNT;
+}
+
+export function riskHistoryDisplayValue(
+  point: RollingRiskPoint,
+  measure: "realizedVolatilityPct" | "downsideSemideviationPct" | "historicalVaRPct" | "expectedShortfallPct",
+): number {
+  if ((measure === "historicalVaRPct" || measure === "expectedShortfallPct") && !hasAdequateRiskTailSample(point.tailSampleCount)) return NaN;
+  return point[measure] ?? NaN;
+}
 
 /** Historical rolling risk of one series' observed log returns; values are not annualized. */
 export function rollingRisk(points: Point[], window = 30, tailProbability = 0.05): RollingRiskPoint[] {
@@ -468,7 +614,7 @@ export function scenarioEstimate(model: Sensitivity, simpleShock: number) {
   const shock = Math.log1p(simpleShock / 100) * 100;
   const estimate = model.alpha + model.beta * shock;
   const simple = (value: number) => Math.expm1(value / 100) * 100;
-  return { value: simple(estimate), impact: simple(model.beta * shock), baseline: simple(model.alpha),
+  return { value: simple(estimate), impact: simple(estimate) - simple(model.alpha), baseline: simple(model.alpha),
     low: simple(estimate - 1.96 * model.residualSigma),
     high: simple(estimate + 1.96 * model.residualSigma), extrapolated: shock < model.minShock || shock > model.maxShock };
 }

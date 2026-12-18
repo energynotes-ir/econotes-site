@@ -1,17 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import Chart from "./chart";
 import { ChevronDown } from "lucide-react";
 import {
   alignEventAnnotations,
-  alignedReturns,
+  alignedChanges,
   conditionalCorrelationByVolatilityRegime,
   correlation,
-  rollingCorrelation,
+  defaultChangeTransform,
+  laggedCorrelationProfile,
+  relationshipSeries,
+  rollingCorrelationFromPairs,
+  splitCorrelationBySubperiod,
   rollingVolatilityRegimes,
   toDailyStep,
+  type ChangeTransform,
 } from "@/lib/analytics";
-import { formatDate, formatNumber, frequencyLabel, type Frequency, type Point, type Series } from "@/lib/data";
+import { formatDate, formatNumber, frequencyLabel, groups, type Frequency, type Point, type Series } from "@/lib/data";
 import type { MacroEvent } from "@/lib/use-events";
 import { themeColors } from "@/lib/theme";
 
@@ -115,7 +121,30 @@ function PairSelect({ label, value, options, onChange, id }: {
     <label htmlFor={id}>{label}</label>
     <div className="select-wrap">
       <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
-        {options.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+        {Object.entries(groups).map(([group, groupLabel]) => {
+          const matching = options.filter((item) => item.group === group);
+          return matching.length ? <optgroup key={group} label={groupLabel}>
+            {matching.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </optgroup> : null;
+        })}
+      </select>
+      <ChevronDown size={16} />
+    </div>
+  </div>;
+}
+
+function TransformSelect({ item, value, onChange }: {
+  item: Series;
+  value: ChangeTransform;
+  onChange: (value: ChangeTransform) => void;
+}) {
+  const differenceLabel = /%|درصد/.test(item.unit) ? "تغییر · واحد درصد" : `تغییر · ${item.unit}`;
+  return <div>
+    <label htmlFor={`transform-${item.id}`}>تبدیل {item.shortTitle}</label>
+    <div className="select-wrap">
+      <select id={`transform-${item.id}`} value={value} onChange={(event) => onChange(event.target.value as ChangeTransform)}>
+        <option value="log-growth">رشد لگاریتمی · درصد</option>
+        <option value="difference">{differenceLabel}</option>
       </select>
       <ChevronDown size={16} />
     </div>
@@ -137,20 +166,39 @@ export default function PairAnalysis({
   eventsError = "",
   regimeDriverId = "usd-free",
 }: Props) {
-  const options = series.filter((item) => item.points.length && (item.group !== "money" || item.id.startsWith("omo-")));
+  const [transformOverrides, setTransformOverrides] = useState<Record<string, ChangeTransform>>({});
+  const options = relationshipSeries(series);
   const left = options.find((item) => item.id === leftId) ?? options[0];
   const right = options.find((item) => item.id === rightId && item.id !== left?.id)
     ?? options.find((item) => item.id !== left?.id) ?? left;
   if (!left || !right) return <div className="empty-state">برای این مقایسه دادهٔ کافی در دسترس نیست.</div>;
 
+  const leftTransform = transformOverrides[left.id] ?? defaultChangeTransform(left.unit);
+  const rightTransform = transformOverrides[right.id] ?? defaultChangeTransform(right.unit);
+  const updateTransform = (seriesId: string, value: ChangeTransform) => {
+    setTransformOverrides((current) => ({ ...current, [seriesId]: value }));
+  };
   const normalized = normalizePair(left, right, displayMode);
-  const paired = alignedReturns(left.points, right.points, left.frequency, right.frequency);
+  const paired = alignedChanges(
+    left.points, right.points, left.frequency, right.frequency, leftTransform, rightTransform,
+  );
   const corr = correlation(paired.map((point) => point.left), paired.map((point) => point.right));
-  const dynamic = rollingCorrelation(left.points, right.points, windowSize, left.frequency, right.frequency);
+  const dynamic = rollingCorrelationFromPairs(paired, windowSize);
+  const lagProfile = laggedCorrelationProfile(paired, 4, 10);
+  const subperiodProfile = splitCorrelationBySubperiod(paired, 30);
   const corrWindow = dynamic.filter((point) => Number.isFinite(point.value));
   const sharedDates = [...new Set([...normalized.left, ...dynamic].map((point) => point.date))].sort();
   const coarser = rank(left.frequency) >= rank(right.frequency) ? left.frequency : right.frequency;
   const scaleLabel = frequencyLabel(coarser);
+  const lagUnitLabel = ({ daily: "روز", weekly: "هفته", monthly: "ماه", quarterly: "فصل" } as const)[coarser];
+  const leftChangeLabel = leftTransform === "log-growth" ? `رشد ${left.shortTitle}` : `تغییر ${left.shortTitle}`;
+  const rightChangeLabel = rightTransform === "log-growth" ? `رشد ${right.shortTitle}` : `تغییر ${right.shortTitle}`;
+  const sourceTiming = [left, right].map((item) => ({
+    title: item.shortTitle,
+    total: item.points.length,
+    published: item.points.filter((point) => Boolean(point.sourcePublishedAt)).length,
+  }));
+  const missingReleaseTiming = sourceTiming.some((item) => item.published < item.total);
   const premium = currencyPremium(left, right);
   const goldLocal = options.find((item) => item.id === "gold");
   const goldGlobal = options.find((item) => item.id === "gold-world");
@@ -178,8 +226,8 @@ export default function PairAnalysis({
     {showIntro && <div className="page-intro compact">
       <div>
         <div className="eyebrow"><span className="eyebrow-line" /> روابط متغیرها</div>
-        <h1>مقایسه بازارها</h1>
-        <p>بازده نسبی و همبستگی متحرک بازارها را در بازه‌های مختلف کنار هم ببینید.</p>
+        <h1>مقایسه متغیرها</h1>
+        <p>تغییر دو سری را هم‌زمان و با چند وقفه بررسی کنید؛ همبستگی به‌تنهایی رابطهٔ علّی را نشان نمی‌دهد.</p>
       </div>
     </div>}
     {showControls && <div className="compare-controls panel">
@@ -195,8 +243,20 @@ export default function PairAnalysis({
       </div>
     </div>}
     <div className="panel method-strip">
-      <span>{displayMode === "native" ? "این نما فقط تاریخ‌هایی را نشان می‌دهد که هر شاخص مقدار تازه داشته است." : "در داده‌های ماهانه و فصلی، آخرین مقدار تا انتشار بعدی روی نمودار می‌ماند."} همبستگی با تاریخ‌های مشترک محاسبه می‌شود و مقدارهای تکراری وارد آن نمی‌شوند.</span>
+      <span>{displayMode === "native" ? "این نما فقط تاریخ‌هایی را نشان می‌دهد که هر شاخص مقدار تازه داشته است." : "در داده‌های ماهانه و فصلی، آخرین مقدار تا انتشار بعدی روی نمودار می‌ماند."} در محاسبه فقط تغییر مشاهده‌های اصلی وارد می‌شود؛ تبدیل هر سری در کنترل‌های زیر مشخص است.</span>
+      <p className="panel-note">تاریخ انتشار منبع در بازهٔ انتخاب‌شده: {sourceTiming.map((item) => `${item.title}، ${formatNumber(item.published)} از ${formatNumber(item.total)}`).join(" · ")}. {missingReleaseTiming ? "هرجا تاریخ انتشار ثبت نشده، محاسبه بر پایهٔ تاریخ مشاهده است؛ این خروجی بازسازی اطلاعات در دسترسِ لحظه‌ای نیست." : "تاریخ انتشار برای همهٔ مشاهده‌های این دو سری ثبت شده است."}</p>
     </div>
+    <div className="panel relationship-question-panel">
+      <div className="panel-header"><div><span className="panel-kicker">پرسش تحلیلی</span><h3>{leftChangeLabel} در همان دوره یا حداکثر چهار {lagUnitLabel} پیش‌تر با {rightChangeLabel} همراه بوده؟</h3></div><span className="badge badge-accent">رابطهٔ تاریخی · توصیفی</span></div>
+      <p className="panel-note">{paired.length ? `${formatNumber(paired.length)} تغییر هم‌تراز · ${scaleLabel} · ${formatDate(paired[0].date)} تا ${formatDate(paired.at(-1)!.date)}` : "در بازهٔ انتخاب‌شده تغییر هم‌تراز کافی پیدا نشد."} وقفهٔ مثبت فقط تقدم زمانی سری اول را نشان می‌دهد؛ به‌تنهایی اثر علّی یا قدرت پیش‌بینی را ثابت نمی‌کند.</p>
+    </div>
+    <div className="panel compare-controls relationship-transform-controls">
+      <TransformSelect item={left} value={leftTransform} onChange={(value) => updateTransform(left.id, value)} />
+      <TransformSelect item={right} value={rightTransform} onChange={(value) => updateTransform(right.id, value)} />
+    </div>
+    <p className="panel-note relationship-transform-note">
+      رشد لگاریتمی برای سطح‌های مثبت، درصد تغییر را نشان می‌دهد؛ تغییر مطلق برای نرخ‌های درصدی، تغییر را بر حسب واحد درصد می‌سنجد. وقفهٔ مثبت یعنی تغییر سری اول پیش از تغییر سری دوم رخ داده است.
+    </p>
     <div className="detail-grid pair-detail-grid">
       <div className="panel chart-main pair-level-panel">
         <div className="panel-header"><div><span className="panel-kicker">مقایسه سطح</span><h3>{left.shortTitle} و {right.shortTitle}</h3></div><span className="badge badge-accent">شاخص‌شده · شروع ۱۰۰</span></div>
@@ -205,13 +265,23 @@ export default function PairAnalysis({
       </div>
       <div className="panel pair-correlation-summary">
         <div><span className="panel-kicker">همبستگی نمونه · {scaleLabel}</span><strong className="correlation-number">{corr === null ? "—" : formatNumber(corr, 3)}</strong></div>
-        <div><span>بازده‌های مشترک</span><strong>{formatNumber(paired.length)}</strong></div>
+        <div><span>تغییرهای هم‌تراز</span><strong>{formatNumber(paired.length)}</strong></div>
         <div><span>پنجره متحرک</span><strong>{formatNumber(windowSize)} مشاهده</strong></div>
         <div><span>نقطه‌های کامل همبستگی متحرک</span><strong>{formatNumber(corrWindow.length)}</strong></div>
         <p>با کمتر از ۳۰ مشاهده، همبستگی ناپایدار است؛ همبستگی به‌تنهایی رابطهٔ علّی را نشان نمی‌دهد.</p>
       </div>
+      <div className="panel subperiod-stability-panel">
+        <div className="panel-header"><div><span className="panel-kicker">پایداری رابطه</span><h3>مقایسهٔ دو نیمهٔ بازه</h3></div><span className="badge">همبستگی هم‌زمان</span></div>
+        <div className="table-scroll"><table className="risk-table"><thead><tr><th>دوره</th><th>از</th><th>تا</th><th>نمونه</th><th>همبستگی</th></tr></thead><tbody>{subperiodProfile.map((row) => <tr key={row.period}><th scope="row">{row.period === "first" ? "نیمهٔ نخست" : "نیمهٔ دوم"}</th><td>{row.startDate ? formatDate(row.startDate) : "—"}</td><td>{row.endDate ? formatDate(row.endDate) : "—"}</td><td>{formatNumber(row.count)}</td><td>{row.correlation === null ? "—" : formatNumber(row.correlation, 3)}</td></tr>)}</tbody></table></div>
+        <p className="panel-note">بازه بر اساس ترتیب تاریخ و تعداد مشاهده تقریباً مساوی تقسیم شده است. با کمتر از ۳۰ مشاهده در هر نیمه، ضریب نمایش داده نمی‌شود. این مقایسه توصیفی است و آزمون شکست ساختاری یا تفاوت آماری دو ضریب نیست.</p>
+      </div>
+      <div className="panel lag-profile-panel">
+        <div className="panel-header"><div><span className="panel-kicker">رابطهٔ زمانی توصیفی</span><h3>وقفهٔ سری اول تا سری دوم</h3></div><span className="badge">۰ تا ۴ {scaleLabel}</span></div>
+        <div className="table-scroll"><table className="risk-table"><thead><tr><th>سری اول</th><th>همبستگی با تغییر فعلی سری دوم</th><th>نمونه</th></tr></thead><tbody>{lagProfile.map((row) => <tr key={row.lag}><th scope="row">{row.lag === 0 ? "هم‌زمان" : `${formatNumber(row.lag)} ${scaleLabel} پیش‌تر`}</th><td>{row.value === null ? "—" : formatNumber(row.value, 3)}</td><td>{formatNumber(row.count)}</td></tr>)}</tbody></table></div>
+        <p className="panel-note">برای هر وقفه، همبستگی جداگانه محاسبه شده و با افزایش وقفه تعداد نمونه کمتر می‌شود. با کمتر از ۱۰ مشاهده ضریب نمایش داده نمی‌شود؛ انتخاب چند وقفه هم احتمال یافتن همبستگی تصادفی را بالا می‌برد. این جدول اثر علّی یا قدرت پیش‌بینی را نشان نمی‌دهد.</p>
+      </div>
       <div className="panel correlation-panel">
-        <div className="panel-header"><div><span className="panel-kicker">رابطه پویا</span><h3>همبستگی متحرک بازده</h3></div><span className="badge badge-accent">{formatNumber(windowSize)} مشاهده</span></div>
+        <div className="panel-header"><div><span className="panel-kicker">رابطه پویا</span><h3>همبستگی متحرک تغییرها</h3></div><span className="badge badge-accent">{formatNumber(windowSize)} مشاهده</span></div>
         <Chart points={dynamic} color={themeColors.positive} area={false} height={300} unit="ضریب همبستگی" domain={[-1, 1]} events={events} sharedDates={sharedDates} syncGroup="macro-relationships" />
         <div className="chart-footer">نقاطی که پنجره کامل ندارند نمایش داده نمی‌شوند؛ تعداد مشاهدات خام در کارت کناری آمده است.</div>
       </div>

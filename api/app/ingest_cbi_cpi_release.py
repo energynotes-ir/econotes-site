@@ -64,6 +64,7 @@ def _derived_observation(current: dict, previous: dict, value: float, label: str
         "value": round(value, 1),
         "source_record_id": f"derived-cbi-cpi-{label}:{previous_id}:{current_id}",
         "published_at": current.get("published_at") or datetime.now(timezone.utc).isoformat(),
+        "source_published_at": current.get("source_published_at"),
     }
 
 
@@ -118,6 +119,7 @@ def release_observations(index_rows: list[dict] | None = None) -> dict[str, list
                 "value": item[field],
                 "source_record_id": item.get("source_url", item["source_record_id"]),
                 "published_at": f"{published_on}T12:00:00+03:30",
+                "source_published_at": published_on,
                 **({"source_url": item["source_url"]} if item.get("source_url") else {}),
             }
     return {
@@ -179,10 +181,13 @@ def import_cpi_release() -> dict:
                 for row in rows:
                     connection.execute(
                         """INSERT INTO observations (series_id, observed_on, value, symbol,
-                                    source_record_id, published_at) VALUES (?, ?, ?, NULL, ?, ?)
+                                    source_record_id, published_at, source_published_at, retrieved_at)
+                           VALUES (?, ?, ?, NULL, ?, ?, ?, ?)
                            ON CONFLICT(series_id, observed_on) DO UPDATE SET value=excluded.value,
-                             source_record_id=excluded.source_record_id, published_at=excluded.published_at""",
-                        (series_id, row["date"], row["value"], row["source_record_id"], row["published_at"]),
+                             source_record_id=excluded.source_record_id, published_at=excluded.published_at,
+                             source_published_at=excluded.source_published_at, retrieved_at=excluded.retrieved_at""",
+                        (series_id, row["date"], row["value"], row["source_record_id"], row["published_at"],
+                         row.get("source_published_at"), fetched_at),
                     )
                     accepted += 1
             connection.execute(

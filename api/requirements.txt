@@ -2,3 +2,4 @@ fastapi>=0.115,<1
 uvicorn[standard]>=0.34,<1
 requests>=2.32,<3
 persiantools>=5.5,<6
+PyJWT[crypto]>=2.10,<3

@@ -36,8 +36,10 @@ class StaticExportTests(unittest.TestCase):
                     )
                     connection.execute(
                         """INSERT INTO observations
-                           (series_id, observed_on, value, symbol, source_record_id, published_at)
-                           VALUES ('tedpix', '2026-09-29', 7594957.3, 'شاخص کل', 'a', '2026-09-30T00:00:00Z')"""
+                           (series_id, observed_on, value, symbol, source_record_id, published_at,
+                            source_published_at, retrieved_at)
+                           VALUES ('tedpix', '2026-09-29', 7594957.3, 'شاخص کل', 'a',
+                                   '2026-09-30T00:00:00Z', '2026-09-29T18:00:00Z', '2026-10-01T00:00:00Z')"""
                     )
                     connection.execute(
                         """INSERT INTO events
@@ -56,6 +58,9 @@ class StaticExportTests(unittest.TestCase):
             self.assertEqual(summary["series"], 1)
             self.assertEqual(summary["events"], 1)
             self.assertEqual(payload["items"][0]["points"][0]["value"], 7_594_957.3)
+            self.assertEqual(payload["items"][0]["points"][0]["source_published_at"], "2026-09-29T18:00:00Z")
+            self.assertEqual(payload["items"][0]["points"][0]["retrieved_at"], "2026-10-01T00:00:00Z")
+            self.assertEqual(payload["items"][0]["points"][0]["source_record_id"], "a")
             self.assertTrue(payload["static_snapshot_at"].endswith("Z"))
             self.assertEqual(events, {"items": [{
                 "id": 1,

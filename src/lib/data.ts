@@ -1,10 +1,19 @@
 export type Frequency = "daily" | "weekly" | "monthly" | "quarterly";
 export type Group = "markets" | "metals" | "currency" | "rates" | "money" | "prices";
-export type Point = { date: string; value: number; symbol?: string; sourceDate?: string };
+export type Point = {
+  date: string;
+  value: number;
+  symbol?: string;
+  sourceDate?: string;
+  sourceRecordId?: string | null;
+  sourcePublishedAt?: string | null;
+  retrievedAt?: string | null;
+};
 export type Series = {
   id: string; title: string; shortTitle: string; group: Group; unit: string;
   frequency: Frequency; source: string; description: string; color: string;
-  points: Point[]; parent?: string; isDemo?: boolean; retrievedAt?: string;
+  points: Point[]; parent?: string; isDemo?: boolean; lastCheckedAt?: string;
+  nextRelease?: { period: string; scheduledAt: string; verifiedAt: string };
 };
 export const groups: Record<Group, string> = {
   markets: "شاخص‌های بورس", metals: "فلزات گران‌بها", currency: "ارز",

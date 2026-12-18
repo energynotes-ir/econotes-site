@@ -3,6 +3,103 @@ import test from "node:test";
 import * as analytics from "./analytics.ts";
 import type { Point } from "./data.ts";
 
+test("relationship choices include populated money series and omit empty series", () => {
+  const series = [
+    { id: "liquidity", group: "money", points: [{ date: "2026-03-20", value: 100 }] },
+    { id: "cpi-ir-cbi", group: "prices", points: [{ date: "2026-03-20", value: 120 }] },
+    { id: "base-money", group: "money", points: [] },
+  ] as const;
+  assert.deepEqual(analytics.relationshipSeries(series).map((item) => item.id), ["liquidity", "cpi-ir-cbi"]);
+});
+
+test("quarterly macro returns anchor monthly inflation without carrying repeated values into the sample", () => {
+  const quarterly = [
+    { date: "2025-06-21", value: 100 },
+    { date: "2025-09-22", value: 110 },
+    { date: "2025-12-21", value: 121 },
+    { date: "2026-03-20", value: 133.1 },
+  ];
+  const monthlyCpi = [
+    { date: "2025-06-21", value: 100 },
+    { date: "2025-07-22", value: 103 },
+    { date: "2025-08-22", value: 106 },
+    { date: "2025-09-22", value: 110 },
+    { date: "2025-10-22", value: 114 },
+    { date: "2025-11-21", value: 117 },
+    { date: "2025-12-21", value: 121 },
+    { date: "2026-01-21", value: 125 },
+    { date: "2026-02-20", value: 129 },
+    { date: "2026-03-20", value: 133.1 },
+  ];
+  const paired = analytics.alignedReturns(quarterly, monthlyCpi, "quarterly", "monthly");
+  assert.equal(paired.length, 3);
+  assert.deepEqual(paired.map((item) => item.date), ["2025-09-22", "2025-12-21", "2026-03-20"]);
+  assert.ok(paired.every((item) => Math.abs(item.left - item.right) < 1e-10));
+});
+
+test("series use level growth by default except quoted percentage rates", () => {
+  assert.equal(typeof analytics.defaultChangeTransform, "function");
+  assert.equal(analytics.defaultChangeTransform("درصد سالانه"), "difference");
+  assert.equal(analytics.defaultChangeTransform("هزار میلیارد ریال"), "log-growth");
+});
+
+test("aligned changes keep percentage-rate changes in points and CPI index growth in percent", () => {
+  const rates: Point[] = [
+    { date: "2026-06-21", value: 20 },
+    { date: "2026-09-22", value: 21 },
+    { date: "2026-12-21", value: 20.5 },
+  ];
+  const cpi: Point[] = [
+    { date: "2026-06-21", value: 100 },
+    { date: "2026-09-22", value: 102 },
+    { date: "2026-12-21", value: 105 },
+  ];
+  const paired = analytics.alignedChanges(rates, cpi, "quarterly", "quarterly", "difference", "log-growth");
+  assert.equal(paired.length, 2);
+  assert.equal(paired[0].left, 1);
+  assert.equal(paired[1].left, -0.5);
+  assert.ok(Math.abs(paired[0].right - Math.log(1.02) * 100) < 1e-12);
+});
+
+test("lag profile uses the first series as the leading variable and reports shrinking samples", () => {
+  const leading = [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8];
+  const response = [0, ...leading.slice(0, -1)];
+  const paired = leading.map((left, index) => ({
+    date: `2026-${String(index + 1).padStart(2, "0")}-01`, left, right: response[index],
+  }));
+  const profile = analytics.laggedCorrelationProfile(paired, 3, 10);
+  assert.deepEqual(profile.map((item) => item.count), [12, 11, 10, 9]);
+  assert.ok(Math.abs(profile[1].value! - 1) < 1e-12);
+  assert.equal(profile[3].value, null);
+});
+
+test("subperiod correlations split chronologically and expose the effective sample dates", () => {
+  const paired = [
+    { date: "2026-01-01", left: 1, right: 2 },
+    { date: "2026-01-02", left: 2, right: 4 },
+    { date: "2026-01-03", left: 3, right: 4 },
+    { date: "2026-01-04", left: 4, right: 2 },
+    { date: "2026-01-05", left: 5, right: 0 },
+  ];
+
+  assert.deepEqual(analytics.splitCorrelationBySubperiod(paired, 2), [
+    { period: "first", startDate: "2026-01-01", endDate: "2026-01-02", count: 2, correlation: 1 },
+    { period: "second", startDate: "2026-01-03", endDate: "2026-01-05", count: 3, correlation: -1 },
+  ]);
+});
+
+test("subperiod correlations suppress sparse coefficients and validate the minimum sample", () => {
+  assert.deepEqual(analytics.splitCorrelationBySubperiod([
+    { date: "2026-01-01", left: 1, right: 3 },
+    { date: "2026-01-02", left: 2, right: 4 },
+    { date: "2026-01-03", left: 3, right: 5 },
+  ]), [
+    { period: "first", startDate: "2026-01-01", endDate: "2026-01-01", count: 1, correlation: null },
+    { period: "second", startDate: "2026-01-02", endDate: "2026-01-03", count: 2, correlation: null },
+  ]);
+  assert.throws(() => analytics.splitCorrelationBySubperiod([], 1), RangeError);
+});
+
 test("mixed-frequency chart points carry the last observation and preserve its source date", () => {
   const points: Point[] = [
     { date: "2026-01-31", value: 100 },
@@ -80,6 +177,47 @@ test("rolling risk reports per-observation volatility, downside semideviation, h
   assert.ok(Math.abs(latest.historicalVaRPct! - 1.5) < 1e-10);
   assert.ok(Math.abs(latest.expectedShortfallPct! - 3) < 1e-10);
   assert.equal(latest.unit, "% per observation");
+});
+
+test("pilot tail-risk display requires at least five integer tail observations", () => {
+  assert.equal(analytics.hasAdequateRiskTailSample(null), false);
+  assert.equal(analytics.hasAdequateRiskTailSample(undefined), false);
+  assert.equal(analytics.hasAdequateRiskTailSample(4), false);
+  assert.equal(analytics.hasAdequateRiskTailSample(5), true);
+  assert.equal(analytics.hasAdequateRiskTailSample(5.5), false);
+});
+
+test("scenario impact is the difference between simple returns at the selected and zero shocks", () => {
+  const model = { alpha: 7, beta: 1.4, rSquared: 0.5, residualSigma: 1, count: 60, minShock: -20, maxShock: 20, start: "2026-01-01", end: "2026-03-01" };
+  const result = analytics.scenarioEstimate(model, 10)!;
+  const zero = analytics.scenarioEstimate(model, 0)!;
+  assert.ok(Math.abs(result.impact - (result.value - zero.value)) < 1e-12);
+  assert.equal(zero.impact, 0);
+});
+
+test("scatter charts preserve distinct securities with the same maturity", () => {
+  const points = analytics.scatterChartData([
+    { date: "2027-01-01", value: 30, symbol: "A" },
+    { date: "2027-01-01", value: 35, symbol: "B" },
+    { date: "2027-02-01", value: NaN, symbol: "invalid" },
+  ]);
+  assert.deepEqual(points, [
+    { value: [Date.parse("2027-01-01T00:00:00Z"), 30], pointDate: "2027-01-01", pointLabel: "A" },
+    { value: [Date.parse("2027-01-01T00:00:00Z"), 35], pointDate: "2027-01-01", pointLabel: "B" },
+  ]);
+  const times = analytics.scatterChartData([{ date: "2027-01-01", value: 1 }, { date: "2027-01-11", value: 2 }, { date: "2027-02-10", value: 3 }]);
+  assert.equal(times[2].value[0] - times[1].value[0], 3 * (times[1].value[0] - times[0].value[0]));
+});
+
+test("each risk history point independently enforces the pilot tail threshold", () => {
+  const point = analytics.rollingRisk(pricesFromLogReturns([1, -1, 2, -3]), 4).at(-1)!;
+  const insufficient = { ...point, tailSampleCount: 4 };
+  const sufficient = { ...point, tailSampleCount: 5 };
+  for (const measure of ["historicalVaRPct", "expectedShortfallPct"] as const) {
+    assert.ok(Number.isNaN(analytics.riskHistoryDisplayValue(insufficient, measure)));
+    assert.equal(analytics.riskHistoryDisplayValue(sufficient, measure), point[measure]);
+  }
+  assert.equal(analytics.riskHistoryDisplayValue(insufficient, "realizedVolatilityPct"), point.realizedVolatilityPct);
 });
 
 test("rolling risk returns null until a complete finite window exists", () => {

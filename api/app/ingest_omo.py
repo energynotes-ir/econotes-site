@@ -425,10 +425,13 @@ def import_omo() -> dict:
                 article = item["article"]
                 connection.execute(
                     """INSERT INTO observations (series_id, observed_on, value, symbol,
-                               source_record_id, published_at) VALUES (?, ?, ?, NULL, ?, ?)
+                               source_record_id, published_at, source_published_at, retrieved_at)
+                       VALUES (?, ?, ?, NULL, ?, ?, ?, ?)
                        ON CONFLICT(series_id, observed_on) DO UPDATE SET value=excluded.value,
-                         source_record_id=excluded.source_record_id, published_at=excluded.published_at""",
-                    (series_id, observed_on, item["value"], article["url"], article["published_at"] or fetched_at),
+                         source_record_id=excluded.source_record_id, published_at=excluded.published_at,
+                         source_published_at=excluded.source_published_at, retrieved_at=excluded.retrieved_at""",
+                    (series_id, observed_on, item["value"], article["url"],
+                     article["published_at"] or fetched_at, article["published_at"] or None, fetched_at),
                 )
                 accepted += 1
                 latest_dates[series_id] = max(latest_dates.get(series_id, observed_on), observed_on)

@@ -213,10 +213,12 @@ def import_monthly_series() -> dict:
                     )
                     connection.execute(
                         """INSERT INTO observations (series_id, observed_on, value, symbol,
-                                    source_record_id, published_at) VALUES (?, ?, ?, NULL, ?, ?)
+                                    source_record_id, published_at, source_published_at, retrieved_at)
+                           VALUES (?, ?, ?, NULL, ?, ?, NULL, ?)
                            ON CONFLICT(series_id, observed_on) DO UPDATE SET value=excluded.value,
-                             source_record_id=excluded.source_record_id, published_at=excluded.published_at""",
-                        (series_id, row["date"], row["value"], row["source_record_id"], fetched_at),
+                             source_record_id=excluded.source_record_id, published_at=excluded.published_at,
+                             source_published_at=NULL, retrieved_at=excluded.retrieved_at""",
+                        (series_id, row["date"], row["value"], row["source_record_id"], fetched_at, fetched_at),
                     )
             connection.execute("UPDATE sources SET last_success_at=? WHERE id=?", (fetched_at, SOURCE_ID))
             accepted = sum(len(rows) for rows in parsed.values())

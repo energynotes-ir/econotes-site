@@ -56,6 +56,10 @@ class CbiCpiReleaseTests(unittest.TestCase):
         self.assertEqual(yoy["2026-11-21"], 85.8)
         self.assertEqual(monthly["2026-04-20"], 7.0)
         self.assertEqual(yoy["2026-04-20"], 67.0)
+        november = next(row for row in rows["cpi-mom-cbi"] if row["date"] == "2026-11-21")
+        self.assertEqual(november["source_published_at"], "2026-11-29")
+        historical = rows["cpi-mom-cbi"][0]
+        self.assertIsNone(historical["source_published_at"])
 
     def test_release_import_persists_monthly_observations(self):
         try:
@@ -93,6 +97,12 @@ class CbiCpiReleaseTests(unittest.TestCase):
                     self.assertEqual(len(rows), 29)
                     self.assertEqual(sum(row["series_id"] == "cpi-mom-cbi" for row in rows), 20)
                     self.assertEqual(sum(row["series_id"] == "cpi-yoy-cbi" for row in rows), 9)
+                    release = connection.execute(
+                        "SELECT source_published_at, retrieved_at FROM observations "
+                        "WHERE series_id='cpi-mom-cbi' AND observed_on='2026-11-21'"
+                    ).fetchone()
+                    self.assertEqual(release["source_published_at"], "2026-11-29")
+                    self.assertTrue(release["retrieved_at"])
         finally:
             directory.cleanup()
 

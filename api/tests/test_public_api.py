@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -86,6 +87,28 @@ class PublicSeriesApiTests(unittest.TestCase):
 
         self.assertEqual(items["usd-official"]["points"][0]["value"], 72_000)
 
+    def test_dashboard_exposes_source_publication_and_retrieval_times_separately(self):
+        with database() as connection:
+            connection.execute(
+                "UPDATE observations SET source_published_at=?, retrieved_at=? WHERE series_id='tedpix'",
+                (None, "2026-10-01T00:00:00Z"),
+            )
+        result = dashboard_data(limit=20_000)
+        point = next(item for item in result["items"] if item["series"]["id"] == "tedpix")["points"][0]
+        self.assertIsNone(point["source_published_at"])
+        self.assertEqual(point["retrieved_at"], "2026-10-01T00:00:00Z")
+
+    def test_single_series_api_keeps_legacy_field_and_adds_explicit_provenance(self):
+        with database() as connection:
+            connection.execute(
+                "UPDATE observations SET source_published_at=?, retrieved_at=? WHERE series_id='tedpix'",
+                ("2026-09-30T12:00:00Z", "2026-10-01T00:00:00Z"),
+            )
+        point = get_series("tedpix", limit=2000)["points"][0]
+        self.assertEqual(point["published_at"], "2026-09-30T00:00:00Z")
+        self.assertEqual(point["source_published_at"], "2026-09-30T12:00:00Z")
+        self.assertEqual(point["retrieved_at"], "2026-10-01T00:00:00Z")
+
     def test_events_api_exposes_only_published_rows_with_source_metadata(self):
         result = published_events()
         self.assertEqual(result["items"], [{
@@ -97,6 +120,53 @@ class PublicSeriesApiTests(unittest.TestCase):
             "event_type": "policy",
             "status": "published",
         }])
+
+
+class ObservationProvenanceMigrationTests(unittest.TestCase):
+    def test_old_database_keeps_unknown_publication_unknown_and_backfills_known_times(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db_file = Path(directory) / "legacy.db"
+            with sqlite3.connect(db_file) as connection:
+                connection.executescript("""
+                    CREATE TABLE series (
+                      id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                      group_id TEXT NOT NULL, unit TEXT NOT NULL, frequency TEXT NOT NULL,
+                      source_id TEXT, status TEXT NOT NULL DEFAULT 'pending', parent_id TEXT,
+                      display_order INTEGER NOT NULL DEFAULT 0, last_checked_at TEXT
+                    );
+                    CREATE TABLE observations (
+                      series_id TEXT NOT NULL, observed_on TEXT NOT NULL, value REAL NOT NULL,
+                      symbol TEXT, source_record_id TEXT, published_at TEXT NOT NULL,
+                      PRIMARY KEY (series_id, observed_on)
+                    );
+                    CREATE TABLE macro_observations (
+                      series_id TEXT NOT NULL, observed_on TEXT NOT NULL, jalali_date TEXT NOT NULL,
+                      value REAL NOT NULL, source_record_id TEXT NOT NULL, raw_payload TEXT NOT NULL,
+                      fetched_at TEXT NOT NULL, PRIMARY KEY (series_id, observed_on)
+                    );
+                    INSERT INTO series (id,title,group_id,unit,frequency) VALUES
+                      ('liquidity','نقدینگی','money','ریال','quarterly'),
+                      ('cpi-mom-cbi','تورم ماهانه','prices','درصد','monthly');
+                    INSERT INTO observations (series_id,observed_on,value,source_record_id,published_at) VALUES
+                      ('liquidity','2026-03-20',100,'mefa-row','2026-10-01T00:00:00Z'),
+                      ('cpi-mom-cbi','2026-03-20',4.6,'cbi-release-fixture','2026-03-30T12:00:00Z');
+                    INSERT INTO macro_observations VALUES
+                      ('liquidity','2026-03-20','14041229',100,'mefa-row','{}','2026-10-02T00:00:00Z');
+                """)
+
+            with patch.dict(os.environ, {"ECONOTES_DB": str(db_file)}):
+                with database() as connection:
+                    rows = {
+                        row["series_id"]: dict(row)
+                        for row in connection.execute(
+                            "SELECT series_id, source_published_at, retrieved_at FROM observations"
+                        )
+                    }
+
+            self.assertEqual(rows["liquidity"]["retrieved_at"], "2026-10-02T00:00:00Z")
+            self.assertIsNone(rows["liquidity"]["source_published_at"])
+            self.assertEqual(rows["cpi-mom-cbi"]["source_published_at"], "2026-03-30")
+            self.assertIsNone(rows["cpi-mom-cbi"]["retrieved_at"])
 
 
 if __name__ == "__main__":

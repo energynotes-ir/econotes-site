@@ -75,7 +75,8 @@ def dashboard_data(limit: int = Query(20000, ge=1, le=20000)) -> dict:
             return {"items": []}
         placeholders = ",".join("?" for _ in ids)
         rows = connection.execute(
-            f"""SELECT series_id AS id, observed_on AS date, value, symbol
+            f"""SELECT series_id AS id, observed_on AS date, value, symbol,
+                       source_record_id, source_published_at, retrieved_at
                 FROM observations WHERE series_id IN ({placeholders})
                 ORDER BY series_id,observed_on DESC""", ids,
         ).fetchall()
@@ -83,7 +84,12 @@ def dashboard_data(limit: int = Query(20000, ge=1, le=20000)) -> dict:
     for row in rows:
         group = grouped[row["id"]]
         if len(group) < limit:
-            point = {"date": row["date"], "value": row["value"]}
+            point = {
+                "date": row["date"], "value": row["value"],
+                "source_record_id": row["source_record_id"],
+                "source_published_at": row["source_published_at"],
+                "retrieved_at": row["retrieved_at"],
+            }
             if row["symbol"] is not None:
                 point["symbol"] = row["symbol"]
             group.append(point)
@@ -112,7 +118,8 @@ def get_series(
         if item is None:
             raise HTTPException(status_code=404, detail="Series not found")
         rows = connection.execute(
-            """SELECT observed_on AS date, value, symbol, published_at, source_record_id
+            """SELECT observed_on AS date, value, symbol, published_at, source_record_id,
+                      source_published_at, retrieved_at
                FROM observations
                WHERE series_id = ? AND (? IS NULL OR observed_on >= ?)
                  AND (? IS NULL OR observed_on <= ?)
