@@ -1,0 +1,52 @@
+.shell {
+  width: 100%;
+  min-width: 0;
+}
+
+.plot {
+  width: 100%;
+  min-width: 0;
+  direction: ltr;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  min-height: 26px;
+  margin: 10px 3px 0;
+  color: #52657a;
+  font: 11px/1.5 Vazirmatn, sans-serif;
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.legendStroke {
+  width: 19px;
+  height: 0;
+  flex: 0 0 19px;
+  border-top: 2.5px solid var(--legend-color);
+  border-radius: 999px;
+}
+
+.legendStrokeDashed {
+  border-top-style: dashed;
+  border-top-width: 2px;
+}
+
+.legendReference {
+  border-top: 1px dashed #64748b;
+}
+
+@media (max-width: 630px) {
+  .legend {
+    gap: 7px 14px;
+    font-size: 10px;
+  }
+}

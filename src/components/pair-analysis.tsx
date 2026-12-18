@@ -19,7 +19,7 @@ import {
 } from "@/lib/analytics";
 import { formatDate, formatNumber, frequencyLabel, groups, type Frequency, type Point, type Series } from "@/lib/data";
 import type { MacroEvent } from "@/lib/use-events";
-import { themeColors } from "@/lib/theme";
+import { chartColors } from "@/lib/theme";
 
 type Props = {
   series: Series[];
@@ -260,7 +260,7 @@ export default function PairAnalysis({
     <div className="detail-grid pair-detail-grid">
       <div className="panel chart-main pair-level-panel">
         <div className="panel-header"><div><span className="panel-kicker">مقایسه سطح</span><h3>{left.shortTitle} و {right.shortTitle}</h3></div><span className="badge badge-accent">شاخص‌شده · شروع ۱۰۰</span></div>
-        <Chart points={normalized.left} color={left.color} comparison={{ points: normalized.right, name: right.shortTitle, color: right.color, step: normalized.stepRight }} step={normalized.stepLeft} area={false} height={350} unit="شاخص نسبی · ۱۰۰=شروع" events={events} sharedDates={sharedDates} syncGroup="macro-relationships" />
+        <Chart points={normalized.left} name={left.shortTitle} color={left.color} comparison={{ points: normalized.right, name: right.shortTitle, color: right.color, step: normalized.stepRight }} referenceLine={100} step={normalized.stepLeft} area={false} height={350} unit="شاخص نسبی · ۱۰۰=شروع" events={events} sharedDates={sharedDates} syncGroup="macro-relationships" />
         <div className="chart-footer">برای هم‌مقیاس‌کردن دو سری، مقدار هرکدام در نخستین تاریخ مشترک برابر ۱۰۰ در نظر گرفته شده است.</div>
       </div>
       <div className="panel pair-correlation-summary">
@@ -282,7 +282,7 @@ export default function PairAnalysis({
       </div>
       <div className="panel correlation-panel">
         <div className="panel-header"><div><span className="panel-kicker">رابطه پویا</span><h3>همبستگی متحرک تغییرها</h3></div><span className="badge badge-accent">{formatNumber(windowSize)} مشاهده</span></div>
-        <Chart points={dynamic} color={themeColors.positive} area={false} height={300} unit="ضریب همبستگی" domain={[-1, 1]} events={events} sharedDates={sharedDates} syncGroup="macro-relationships" />
+        <Chart points={dynamic} name="همبستگی متحرک" color={chartColors.positive} referenceLine={0} referenceLabel="همبستگی صفر" area={false} height={300} unit="ضریب همبستگی" domain={[-1, 1]} events={events} sharedDates={sharedDates} syncGroup="macro-relationships" />
         <div className="chart-footer">نقاطی که پنجره کامل ندارند نمایش داده نمی‌شوند؛ تعداد مشاهدات خام در کارت کناری آمده است.</div>
       </div>
       <div className="panel regime-panel">
@@ -293,12 +293,12 @@ export default function PairAnalysis({
       </div>
       {premium.length > 0 && <div className="panel small-chart">
         <div className="panel-header"><div><span className="panel-kicker">شکاف نرخ</span><h3>صرف تتر نسبت به {left.id === "usd-free" ? right.shortTitle : left.shortTitle}</h3></div><span className="badge">{formatNumber(premium.length)} تاریخ ETS</span></div>
-        <Chart points={premium} color={themeColors.accent} area={false} height={240} unit="٪" />
+        <Chart points={premium} name="صرف دلار آزاد نسبت به ETS" color={chartColors.accent} referenceLine={0} area={false} height={240} unit="٪" />
         <p>برای هر تاریخ انتشار نرخ فروش ETS، این اختلاف را حساب می‌کنیم: (قیمت پایانی تتر ÷ نرخ ETS − ۱) × ۱۰۰. نرخ تتر ممکن است تا سه روز قدیمی‌تر باشد و تاریخچهٔ ETS هنوز پیوسته نیست.</p>
       </div>}
       {goldBasis.length > 0 && <div className="panel small-chart">
         <div className="panel-header"><div><span className="panel-kicker">شکاف بازار طلا</span><h3>قیمت داخلی نسبت به ارزش نظری</h3></div><span className="badge">بر مبنای XAU/USD و USDT</span></div>
-        <Chart points={goldBasis} color={themeColors.gold} area={false} height={240} unit="٪" />
+        <Chart points={goldBasis} name="صرف طلای داخلی نسبت به ارزش جهانی" color={chartColors.gold} referenceLine={0} area={false} height={240} unit="٪" />
         <p>ارزش نظری هر گرم ۱۸ عیار از انس جهانی، دلار آزاد و عیار ۷۵٪ محاسبه شده؛ هزینه، مالیات و حاشیه بازار در آن نیست.</p>
       </div>}
       <div className="panel pair-event-panel">

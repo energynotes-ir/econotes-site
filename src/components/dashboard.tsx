@@ -11,8 +11,9 @@ import { catalogDomains, catalogSubgroupFor, change, downloadCsv, formatDate, fo
 import { returns, rollingVariance } from "@/lib/analytics";
 import { useSeries } from "@/lib/use-series";
 import { staticDataMode } from "@/lib/api";
-import { themeColors } from "@/lib/theme";
+import { chartColors } from "@/lib/theme";
 import { seriesFreshness } from "@/lib/phase0-trust";
+import { chartObservationMode, shouldShowObservationMarkers } from "@/lib/chart-presentation";
 import { appHash, parseAppHash, type AppRoute, type MarketSubview, type ResearchCaseId } from "@/lib/app-route";
 
 type View = "overview" | "series" | "analysis" | "catalog" | "method" | "markets";
@@ -104,6 +105,12 @@ function OverviewSection({ title, description, items, open, checkedAt, wide = fa
 
 function SeriesDetail({ item, series, open, toggleFavorite, favorite, checkedAt, months, onRangeChange }: { item: Series; series: Series[]; open: (id: string) => void; toggleFavorite: () => void; favorite: boolean; checkedAt: number | null; months: 3 | 12 | null; onRangeChange: (months: 3 | 12 | null) => void }) {
   const visible = periodPoints(item.points, months);
+  const observationMode = chartObservationMode(item);
+  const heldLevel = observationMode === "held-level";
+  const periodFlow = observationMode === "period-flow";
+  const step = heldLevel && visible.length >= 8;
+  const showMarkers = shouldShowObservationMarkers(item.frequency, visible.length);
+  const chartType = visible.length < 8 ? "scatter" : periodFlow ? "bar" : "line";
   const rate = item.unit.includes("درصد");
   const changes = rate ? item.points.slice(1).map((p, i) => ({ date: p.date, value: p.value - item.points[i].value })) : returns(item.points);
   const acceleration = changes.slice(1).map((p, i) => ({ date: p.date, value: p.value - changes[i].value }));
@@ -115,13 +122,21 @@ function SeriesDetail({ item, series, open, toggleFavorite, favorite, checkedAt,
   const exportSeries = () => downloadCsv(item.id, [["date", "value", "unit", "symbol", "source"], ...item.points.map((p) => [p.date, p.value, item.unit, p.symbol ?? "", item.source])]);
   return <section><div className="detail-heading"><div><div className="eyebrow"><span className="eyebrow-line" />{groups[item.group]}</div><h1>{item.title}</h1><p>{item.description}</p></div><div className="detail-value"><span>آخرین مقدار · {formatDate(item.points.at(-1)!.date)}</span><strong>{formatNumber(last(item), item.unit.includes("درصد") ? 2 : 1)}</strong><div><small>{item.unit}</small><Delta item={item} /></div></div></div>
     <div className="detail-toolbar"><div className="toolbar-right"><button className={`outline-button ${favorite ? "favorite-active" : ""}`} onClick={toggleFavorite}><Star size={15} fill={favorite ? "currentColor" : "none"} />{favorite ? "در دیدبان من" : "افزودن به دیدبان"}</button><button className="outline-button" onClick={exportSeries}><Download size={15} /> دریافت CSV</button></div><div className="detail-period-control" role="group" aria-label="بازهٔ تحلیلی"><span>بازهٔ تحلیل</span><div className="period-tabs">{([3, 12, null] as const).map((n) => { const label = n === null ? "تمام دوره" : n === 12 ? "۱ سال" : "۳ ماه"; return <button key={String(n)} type="button" className={months === n ? "selected" : ""} aria-pressed={months === n} onClick={() => onRangeChange(n)}>{label}</button>; })}</div></div></div>
-    <div className="detail-grid"><article className="panel chart-main"><div className="panel-header"><div><span className="panel-kicker">روند تاریخی</span><h3>{item.shortTitle}</h3></div><span className="badge badge-accent">{frequencyLabel(item.frequency)}</span></div><Chart points={visible} color={item.color} step={item.frequency !== "daily"} type={item.points.length < 8 ? "scatter" : "line"} height={340} unit={item.unit} /><div className="chart-footer">برای بزرگ‌نمایی یک بازه، دستگیره‌های نوار پایین نمودار را بکشید. بازهٔ تحلیل، نمودارهای تغییرات را هم به‌روز می‌کند.</div></article>
+    <div className="detail-grid"><article className="panel chart-main"><div className="panel-header"><div><span className="panel-kicker">{periodFlow ? "مقدار هر گزارش" : "روند تاریخی"}</span><h3>{item.shortTitle}</h3></div><span className="badge badge-accent">{frequencyLabel(item.frequency)}</span></div><Chart points={visible} name={item.shortTitle} color={item.color} step={step} showMarkers={showMarkers} type={chartType} referenceLine={periodFlow ? 0 : undefined} referenceLabel={periodFlow ? "صفر" : undefined} height={340} unit={item.unit} /><div className="chart-footer">برای بزرگ‌نمایی یک بازه، دستگیره‌های نوار پایین نمودار را بکشید. بازهٔ تحلیل، نمودارهای تغییرات را هم به‌روز می‌کند.</div></article>
     <aside className="panel insight-panel"><div className="panel-header"><h3>مشخصات شاخص</h3><Database size={18} /></div>
       <FreshnessLabel item={item} checkedAt={checkedAt} />
       <div className="fact-row"><span>منبع</span><strong>{item.source}</strong></div><div className="fact-row"><span>واحد / تواتر</span><strong>{item.unit} · {frequencyLabel(item.frequency)}</strong></div><div className="fact-row"><span>شروع تاریخچه</span><strong>{formatDate(item.points[0].date)}</strong></div><div className="fact-row"><span>تعداد مشاهدات</span><strong>{formatNumber(item.points.length)}</strong></div>
       {([["انتشار آخرین مشاهده", item.points.at(-1)?.sourcePublishedAt], ["دریافت آخرین مشاهده", item.points.at(-1)?.retrievedAt], ["آخرین بررسی سری", item.lastCheckedAt]] as const).map(([label, stamp]) => <div className="fact-row" key={label}><span>{label}</span><strong>{stamp && Number.isFinite(Date.parse(stamp)) ? (stamp.length === 10 ? formatDate(stamp) : new Date(stamp).toLocaleString("fa-IR", { timeZone: "Asia/Tehran" })) : "ثبت نشده"}</strong></div>)}
-      <div className="insight-callout"><p>تاریخ روی نمودار، روز یا پایان دورهٔ مشاهده است. خط پله‌ای برای سری‌های کم‌تواتر، سطح آخرین مشاهده را تا نقطهٔ بعد نشان می‌دهد.</p></div></aside>
-    {variances.map((points, index) => <article className="panel small-chart" key={index}><div className="panel-header"><div><span className="panel-kicker">{index ? "تغییرات ریسک" : "ریسک تغییرات"}</span><h3>{index ? "واریانس تغییر بازده" : rate ? "واریانس تغییر نرخ" : "واریانس بازده درصدی"}</h3></div><span className="badge">پنجره {formatNumber(window)} مشاهده</span></div><Chart points={points} color={index ? themeColors.accent : themeColors.secondary} height={240} unit={rate ? "واحد درصد²" : "درصد²"} /><p>واریانس نمونه‌ای با پنجره کامل؛ {rate ? "بر پایه تغییر نرخ در واحد درصد" : "بر پایه بازده لگاریتمی درصدی"}. {points.some((p) => Number.isFinite(p.value)) ? "" : "برای این بازه هنوز مشاهده کافی نداریم."}</p></article>)}</div>
+      <div className="insight-callout"><p>{periodFlow
+        ? "این سری حجم عملیات ثبت‌شده در هر دوره را نشان می‌دهد؛ هر ستون یک گزارش هفتگی مستقل است و مقیاس از صفر آغاز می‌شود."
+        : heldLevel
+        ? step
+          ? "این شاخص سطحی در پایان دوره مشاهده می‌شود؛ پله‌ها آخرین مقدار ثبت‌شده را تا مشاهدهٔ بعدی نگه می‌دارند."
+          : "این شاخص در پایان دوره اندازه‌گیری می‌شود؛ در این بازهٔ کوتاه، هر مشاهده به‌صورت نقطهٔ مستقل نمایش داده شده است."
+        : item.frequency === "daily"
+          ? "هر مقدار به تاریخ مشاهدهٔ خودش تعلق دارد؛ خط تغییرات را میان مشاهدات ثبت‌شده وصل می‌کند."
+          : "مقدار این سری مربوط به همان دورهٔ گزارش‌شده است؛ نقطه‌ها مشاهدات دوره‌ای را نشان می‌دهند و خط فقط برای خواندن روند به آن‌ها وصل شده است."}</p></div></aside>
+    {variances.map((points, index) => <article className="panel small-chart" key={index}><div className="panel-header"><div><span className="panel-kicker">{index ? "تغییرات ریسک" : "ریسک تغییرات"}</span><h3>{index ? "واریانس تغییر بازده" : rate ? "واریانس تغییر نرخ" : "واریانس بازده درصدی"}</h3></div><span className="badge">پنجره {formatNumber(window)} مشاهده</span></div><Chart points={points} name={index ? "واریانس تغییر بازده" : rate ? "واریانس تغییر نرخ" : "واریانس بازده"} color={index ? chartColors.accent : chartColors.secondary} referenceLine={0} height={240} unit={rate ? "واحد درصد²" : "درصد²"} /><p>واریانس نمونه‌ای با پنجره کامل؛ {rate ? "بر پایه تغییر نرخ در واحد درصد" : "بر پایه بازده لگاریتمی درصدی"}. {points.some((p) => Number.isFinite(p.value)) ? "" : "برای این بازه هنوز مشاهده کافی نداریم."}</p></article>)}</div>
     {relatives.length > 0 && <div className="panel related-panel"><div className="panel-header"><h3>{item.group === "money" ? "اجزا و عوامل مرتبط" : "سری‌های مرتبط"}</h3><span className="badge">{formatNumber(relatives.length)} سری</span></div><div className="related-grid">{relatives.map((s) => <button key={s.id} onClick={() => open(s.id)}><span>{s.shortTitle}</span><strong>{formatNumber(last(s), s.unit.includes("درصد") ? 2 : 0)}</strong><small>{s.unit} · {formatDate(s.points.at(-1)!.date)}</small></button>)}</div></div>}
   </section>;
 }

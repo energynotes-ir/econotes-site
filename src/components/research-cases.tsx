@@ -8,7 +8,7 @@ import { laggedCorrelationProfile, rollingVolatilityRegimes, splitCorrelationByS
 import { downloadCsv, formatDate, formatNumber, type Series } from "@/lib/data";
 import { quarterlyCpiCase, sharedSessionCase, type CaseResult } from "@/lib/research-cases";
 import { researchCaseCsvRows, researchCaseManifest } from "@/lib/research-case-exports";
-import { themeColors } from "@/lib/theme";
+import { chartColors } from "@/lib/theme";
 
 type Range = 3 | 12 | null;
 type Props = {
@@ -217,22 +217,22 @@ export default function ResearchCases({ series, snapshotAt, caseId, range, onOpe
     {isQuarterly ? <section className="panel research-figure" aria-label="نمودار رشد فصلی نقدینگی و CPI">
       <div className="panel-header"><div><span className="panel-kicker">دو پنل · محور زمان مشترک</span><h2>تغییر فصلی در پایان فصل‌های مشترک</h2></div><span className="badge">{formatNumber(result.observations.length)} زوج</span></div>
       <div className="research-two-charts">
-        <article><h3>{left.shortTitle} · درصد رشد فصلی</h3><Chart points={pairedLeft} color={left.color} area={false} type="line" height={270} unit="٪ در فصل" sharedDates={dates} syncGroup="research-quarterly" smooth={false} /></article>
-        <article><h3>{right.shortTitle} · درصد رشد فصلی</h3><Chart points={pairedRight} color={right.color} area={false} type="line" height={270} unit="٪ در فصل" sharedDates={dates} syncGroup="research-quarterly" smooth={false} /></article>
+        <article><h3>{left.shortTitle} · درصد رشد فصلی</h3><Chart points={pairedLeft} name={`${left.shortTitle} · رشد فصلی`} color={left.color} referenceLine={0} area={false} type="line" height={270} unit="٪ در فصل" sharedDates={dates} syncGroup="research-quarterly" smooth={false} /></article>
+        <article><h3>{right.shortTitle} · درصد رشد فصلی</h3><Chart points={pairedRight} name={`${right.shortTitle} · رشد فصلی`} color={right.color} referenceLine={0} area={false} type="line" height={270} unit="٪ در فصل" sharedDates={dates} syncGroup="research-quarterly" smooth={false} /></article>
       </div>
       <p className="research-chart-note">فقط تغییرهای فصل‌به‌فصل نمایش داده شده‌اند. مقدارهای خامِ دو سری واحدهای متفاوت دارند و در دو پنل جدا قرار گرفته‌اند.</p>
     </section> : <>
       <section className="panel research-figure" aria-label="بازده دلار آزاد و شاخص کل در بازه‌های مشاهدهٔ مشترک">
         <div className="panel-header"><div><span className="panel-kicker">نمودار اصلی ۱ · دو محور مستقل</span><h2>بازده بین دو مشاهدهٔ مشترک</h2></div><span className="badge">{formatNumber(result.observations.length)} زوج تغییر</span></div>
         <div className="research-two-charts">
-          <article><h3>{left.shortTitle} · بازده لگاریتمی درصدی</h3><Chart points={pairedLeft} color={left.color} area={false} type="line" height={270} unit={changeUnit} sharedDates={dates} syncGroup="research-daily" smooth={false} /></article>
-          <article><h3>{right.shortTitle} · بازده لگاریتمی درصدی</h3><Chart points={pairedRight} color={right.color} area={false} type="line" height={270} unit={changeUnit} sharedDates={dates} syncGroup="research-daily" smooth={false} /></article>
+          <article><h3>{left.shortTitle} · بازده لگاریتمی درصدی</h3><Chart points={pairedLeft} name={`${left.shortTitle} · بازده`} color={left.color} referenceLine={0} area={false} type="line" height={270} unit={changeUnit} sharedDates={dates} syncGroup="research-daily" smooth={false} /></article>
+          <article><h3>{right.shortTitle} · بازده لگاریتمی درصدی</h3><Chart points={pairedRight} name={`${right.shortTitle} · بازده`} color={right.color} referenceLine={0} area={false} type="line" height={270} unit={changeUnit} sharedDates={dates} syncGroup="research-daily" smooth={false} /></article>
         </div>
         <p className="research-chart-note">هر دو پنل از تاریخ‌های یکسان استفاده می‌کنند. هر نقطه تغییر را از مشاهدهٔ مشترک قبلی تا تاریخ فعلی می‌سنجد؛ فاصلهٔ روزها در جدول داده آمده است.</p>
       </section>
       <section className="panel research-figure" aria-label="همبستگی متحرک ۶۰ مشاهده‌ای">
         <div className="panel-header"><div><span className="panel-kicker">نمودار اصلی ۲ · فقط توصیفی</span><h2>همبستگی متحرک با پنجرهٔ ۶۰ زوج</h2></div><span className="badge">۶۰ تغییر هم‌تراز</span></div>
-        <Chart points={rolling} color={themeColors.secondary} area={false} domain={[-1, 1]} type="line" height={300} unit="همبستگی" smooth={false} />
+        <Chart points={rolling} name="همبستگی متحرک · پنجرهٔ ۶۰ زوج" color={chartColors.secondary} referenceLine={0} referenceLabel="همبستگی صفر" area={false} domain={[-1, 1]} type="line" height={300} unit="همبستگی" smooth={false} />
         <p className="research-chart-note">هر نقطه از ۶۰ زوج تغییرِ مشاهده‌شدهٔ اخیر محاسبه شده است. بازه‌های فاقد ۶۰ زوج، خالی می‌مانند.</p>
       </section>
     </>}

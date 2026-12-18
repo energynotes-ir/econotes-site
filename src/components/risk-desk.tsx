@@ -5,13 +5,13 @@ import { CircleHelp, Download } from "lucide-react";
 import Chart from "./chart";
 import { drawdownSpells, drawdowns, hasAdequateRiskTailSample, MIN_RISK_TAIL_SAMPLE_COUNT, riskHistoryDisplayValue, riskSummary, rollingRisk } from "@/lib/analytics";
 import { downloadCsv, formatDate, formatNumber, riskIds, type Series } from "@/lib/data";
-import { themeColors } from "@/lib/theme";
+import { chartColors } from "@/lib/theme";
 
 const measures = [
-  { key: "realizedVolatilityPct", title: "نوسان تحقق‌یافته", color: themeColors.primary },
-  { key: "downsideSemideviationPct", title: "نیم‌انحراف نزولی", color: themeColors.positive },
-  { key: "historicalVaRPct", title: "VaR تاریخی ۹۵٪", color: themeColors.accent },
-  { key: "expectedShortfallPct", title: "ES تاریخی ۹۵٪", color: themeColors.negative },
+  { key: "realizedVolatilityPct", title: "نوسان تحقق‌یافته", color: chartColors.primary },
+  { key: "downsideSemideviationPct", title: "نیم‌انحراف نزولی", color: chartColors.positive },
+  { key: "historicalVaRPct", title: "VaR تاریخی ۹۵٪", color: chartColors.accent },
+  { key: "expectedShortfallPct", title: "ES تاریخی ۹۵٪", color: chartColors.negative },
 ] as const;
 
 type MeasureKey = (typeof measures)[number]["key"];
@@ -230,7 +230,7 @@ export default function RiskDesk({
                 <div><span className="panel-kicker">{active.item.shortTitle} · {formatNumber(window)} مشاهده</span><h3>{measures[0].title}</h3></div>
                 <span className="badge">درصد به‌ازای هر مشاهده</span>
               </div>
-              <Chart points={riskHistoryPoints(active.history, "realizedVolatilityPct")} color={measures[0].color} height={270} area={false} unit="٪ به‌ازای هر مشاهده" sharedDates={sharedDates} syncGroup="macro-risk" />
+              <Chart points={riskHistoryPoints(active.history, "realizedVolatilityPct")} name={measures[0].title} color={measures[0].color} height={270} area={false} unit="٪ به‌ازای هر مشاهده" sharedDates={sharedDates} syncGroup="macro-risk" />
               <p className="risk-measure-note">برآورد در تواتر طبیعی سری؛ سالانه‌سازی نشده و فقط پنجرهٔ کامل نمایش داده می‌شود.</p>
             </article>
             <article className="panel risk-measure-panel">
@@ -238,7 +238,7 @@ export default function RiskDesk({
                 <div><span className="panel-kicker">{active.item.shortTitle} · تاریخچهٔ کامل</span><h3>افت از قله</h3></div>
                 <span className="badge">درصد</span>
               </div>
-              <Chart points={drawdowns(active.item.points)} color={themeColors.negative} height={270} area={false} unit="٪ افت از قله" />
+              <Chart points={drawdowns(active.item.points)} name="افت از قله" color={chartColors.negative} referenceLine={0} referenceLabel="بدون افت" height={270} area={false} unit="٪ افت از قله" />
               <p className="risk-measure-note">فاصله از بیشترین سطح پیشین؛ شکاف‌های داده در نمودار حفظ می‌شوند.</p>
             </article>
           </div>
@@ -289,6 +289,7 @@ export default function RiskDesk({
                 </div>
                 <Chart
                   points={riskHistoryPoints(active.history, measure.key)}
+                  name={measure.title}
                   color={measure.color}
                   comparison={comparison ? {
                     points: riskHistoryPoints(comparison.history, measure.key),
@@ -297,6 +298,7 @@ export default function RiskDesk({
                   } : undefined}
                   height={270}
                   area={false}
+                  referenceLine={0}
                   unit="٪ به‌ازای هر مشاهده"
                   sharedDates={sharedDates}
                   syncGroup="macro-risk"

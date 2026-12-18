@@ -15,13 +15,37 @@ export const themeColors = {
   surface: "#FFFFFF",
 } as const;
 
+// Chart canvases sit on light panels; keep labels, references and series readable there.
+export const chartColors = {
+  text: "#263746",
+  muted: "#52657A",
+  axis: "#94A3B8",
+  grid: "#E2E8F0",
+  crosshair: "#64748B",
+  reference: "#64748B",
+  event: "#A65D03",
+  plot: "#FFFFFF",
+  tooltipBackground: "#FFFFFF",
+  tooltipText: "#172B3A",
+  tooltipBorder: "#CBD5E1",
+  primary: "#2563EB",
+  secondary: "#7C3AED",
+  accent: "#B45309",
+  positive: "#0F766E",
+  negative: "#B42318",
+  violet: "#6D28D9",
+  cyan: "#0E7490",
+  orange: "#C2410C",
+  gold: "#9A5B13",
+} as const;
+
 export const seriesPalette = [
-  themeColors.primary,
-  themeColors.positive,
-  themeColors.accent,
-  "#15803D",
-  themeColors.violet,
-  themeColors.negative,
-  themeColors.cyan,
-  themeColors.orange,
-];
+  chartColors.primary,
+  chartColors.positive,
+  chartColors.accent,
+  "#4D7C0F",
+  chartColors.violet,
+  chartColors.negative,
+  chartColors.cyan,
+  chartColors.orange,
+] as const;
