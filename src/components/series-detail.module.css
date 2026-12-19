@@ -1,0 +1,85 @@
+.detailWorkspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.chartStack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+
+.analyticsStack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.analyticsHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 3px 0;
+}
+
+.analyticsHeading h3 {
+  margin: 0;
+  color: var(--text, #17323a);
+  font-size: 14px;
+}
+
+.analyticsHeading p {
+  margin: 5px 0 0;
+  color: var(--muted, #536c69);
+  font-size: 10px;
+  line-height: 1.8;
+}
+
+.analysisChart {
+  min-width: 0;
+  padding: 17px 22px 13px;
+}
+
+.analysisChart > p {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid #304856;
+  color: var(--muted, #536c69);
+  font-size: 10px;
+  line-height: 1.8;
+}
+
+.chartHint {
+  margin-top: 4px;
+  padding: 10px 2px 0;
+  border-top: 1px solid #304856;
+  color: var(--muted, #536c69);
+  font-size: 10px;
+  line-height: 1.8;
+}
+
+.metadataPanel {
+  min-width: 0;
+}
+
+@media (max-width: 630px) {
+  .analyticsHeading {
+    align-items: flex-start;
+  }
+
+  .analyticsHeading > span {
+    margin-top: 3px;
+  }
+
+  .analysisChart {
+    padding: 15px 13px 11px;
+  }
+
+  .analysisChart .panel-header {
+    align-items: flex-start;
+  }
+}

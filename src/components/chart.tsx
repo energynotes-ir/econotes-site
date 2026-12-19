@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 import type { EChartsOption, EChartsType, Payload } from "echarts";
+import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
 import { alignEventAnnotations, scatterChartData, type EventAnnotation } from "@/lib/analytics";
 import type { Point } from "@/lib/data";
 import { formatDate, formatNumber } from "@/lib/data";
@@ -61,6 +62,9 @@ type Props = {
   sharedDates?: string[];
   syncGroup?: string;
   smooth?: boolean;
+  showToolbar?: boolean;
+  precision?: number;
+  axisPrecision?: number;
 };
 
 export default function Chart({
@@ -83,6 +87,9 @@ export default function Chart({
   sharedDates,
   syncGroup,
   smooth = false,
+  showToolbar = true,
+  precision = 2,
+  axisPrecision = 1,
 }: Props) {
   const chartRef = useRef<EChartsType | null>(null);
   const visible = points
@@ -235,55 +242,14 @@ export default function Chart({
     animation: false,
     grid: mini
       ? { left: 1, right: 1, top: 3, bottom: 1 }
-      : { left: 62, right: 18, top: 12, bottom: enableZoom ? 74 : 38, containLabel: true },
+      : { left: 62, right: 18, top: 12, bottom: 38, containLabel: true },
     dataZoom: enableZoom ? [
       {
         type: "inside",
         filterMode: "none",
-        zoomOnMouseWheel: false,
+        zoomOnMouseWheel: "ctrl",
         moveOnMouseWheel: false,
         moveOnMouseMove: true,
-      },
-      {
-        type: "slider",
-        filterMode: "none",
-        height: 12,
-        bottom: 10,
-        backgroundColor: "#E7EDF2",
-        borderColor: "transparent",
-        borderRadius: 6,
-        fillerColor: "#2563EB24",
-        showDataShadow: true,
-        showDetail: false,
-        brushSelect: false,
-        moveHandleSize: 0,
-        dataBackground: {
-          lineStyle: { color: chartColors.axis, width: 1, opacity: 0.42 },
-          areaStyle: { color: "#94A3B8", opacity: 0.12 },
-        },
-        selectedDataBackground: {
-          lineStyle: { color: chartColors.primary, width: 1, opacity: 0.72 },
-          areaStyle: { color: chartColors.primary, opacity: 0.16 },
-        },
-        handleIcon: "path://M8 0A8 8 0 1 0 8 16A8 8 0 1 0 8 0Z",
-        handleSize: 18,
-        handleStyle: {
-          color: "#E7F0F2",
-          borderColor: chartColors.primary,
-          borderWidth: 1.5,
-          shadowBlur: 4,
-          shadowColor: "#26374622",
-          shadowOffsetY: 1,
-        },
-        emphasis: {
-          handleStyle: {
-            color: "#FFFFFF",
-            borderColor: chartColors.primary,
-            borderWidth: 2,
-            shadowBlur: 6,
-            shadowColor: "#26374633",
-          },
-        },
       },
     ] : undefined,
     tooltip: mini ? { show: false } : {
@@ -315,7 +281,7 @@ export default function Chart({
             : "";
           return "<div style=\"min-width:160px;text-align:right\"><b>" + formatDate(item.data.pointDate) +
             "</b><div style=\"margin-top:7px\">" + (item.marker ?? "") + " " + escapeHtml(name) + ": <b>" +
-            formatNumber(value, 2) + "</b> " + escapeHtml(unit) + "</div>" + detail + "</div>";
+            formatNumber(value, precision) + "</b> " + escapeHtml(unit) + "</div>" + detail + "</div>";
         }
 
         const rows = items as Array<{
@@ -358,7 +324,7 @@ export default function Chart({
               "</div>"
             : "";
           return "<div style=\"margin-top:7px\">" + marker + " " + escapeHtml(valueName) + ": <b>" +
-            formatNumber(valuePoint.value, 2) + "</b> " + escapeHtml(unit) + sourceLabel + provenance + "</div>";
+            formatNumber(valuePoint.value, precision) + "</b> " + escapeHtml(unit) + sourceLabel + provenance + "</div>";
         }).join("");
         const symbol = point?.symbol
           ? "<div style=\"margin-top:7px;color:" + chartColors.accent + "\">" + escapeHtml(point.symbol) + "</div>"
@@ -408,7 +374,7 @@ export default function Chart({
           ? formatNumber(value / 1e6, 1) + "م"
           : Math.abs(value) >= 1e3
             ? formatNumber(value / 1e3, 0) + "ه"
-            : formatNumber(value, 1),
+            : formatNumber(value, axisPrecision),
       },
       splitNumber: 4,
       splitLine: { lineStyle: { color: chartColors.grid, type: "solid", width: 1 } },
@@ -450,12 +416,32 @@ export default function Chart({
     </div>;
   }
 
-  const onChartReady = syncGroup ? (instance: EChartsType) => {
+  const onChartReady = (instance: EChartsType) => {
     chartRef.current = instance;
+    if (!syncGroup) return;
     const group = chartGroups.get(syncGroup) ?? new Set<EChartsType>();
     group.add(instance);
     chartGroups.set(syncGroup, group);
-  } : undefined;
+  };
+
+  const changeZoom = (direction: "in" | "out" | "reset") => {
+    const instance = chartRef.current;
+    if (!instance || !enableZoom) return;
+    if (direction === "reset") {
+      instance.dispatchAction({ type: "dataZoom", start: 0, end: 100 });
+      return;
+    }
+
+    const current = instance.getOption().dataZoom;
+    const zoom = Array.isArray(current) ? current[0] : undefined;
+    const start = typeof zoom?.start === "number" ? zoom.start : 0;
+    const end = typeof zoom?.end === "number" ? zoom.end : 100;
+    const width = end - start;
+    const nextWidth = direction === "in" ? Math.max(8, width * 0.8) : Math.min(100, width * 1.25);
+    const center = (start + end) / 2;
+    const nextStart = Math.max(0, Math.min(100 - nextWidth, center - nextWidth / 2));
+    instance.dispatchAction({ type: "dataZoom", start: nextStart, end: nextStart + nextWidth });
+  };
 
   const syncEvent = (kind: "datazoom" | "updateAxisPointer", value: unknown) => {
     const source = chartRef.current;
@@ -510,13 +496,20 @@ export default function Chart({
   const chartKind = type === "scatter" ? "پراکندگی" : type === "bar" ? "ستونی زمانی" : "زمانی";
   const ariaLabel = name + "؛ نمودار " + chartKind +
     (unit ? "؛ واحد " + unit : "") + "؛ از " + formatDate(firstPoint.date) + " تا " + formatDate(latestPoint.date) +
-    "؛ آخرین مقدار " + formatNumber(latestPoint.value, 2) + (unit ? " " + unit : "") +
+    "؛ آخرین مقدار " + formatNumber(latestPoint.value, precision) + (unit ? " " + unit : "") +
     (comparison && comparisonVisible?.length
       ? "؛ همراه با " + comparison.name + " تا " + formatDate(comparisonVisible.at(-1)!.date)
       : "") +
     (baselineLabel ? "؛ " + baselineLabel : "");
 
   return <div className={styles.shell}>
+    {!mini && enableZoom && showToolbar && <div className={styles.chartToolbar} role="group" aria-label="کنترل بازهٔ نمودار">
+      <span className={styles.toolbarLabel}>بازهٔ دید</span>
+      <button type="button" className={styles.toolbarButton} onClick={() => changeZoom("in")} title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی نمودار"><ZoomIn size={16} aria-hidden="true" /></button>
+      <button type="button" className={styles.toolbarButton} onClick={() => changeZoom("out")} title="کوچک‌نمایی" aria-label="کوچک‌نمایی نمودار"><ZoomOut size={16} aria-hidden="true" /></button>
+      <button type="button" className={styles.toolbarButton} onClick={() => changeZoom("reset")} title="نمایش تمام بازه" aria-label="بازنشانی بازهٔ نمودار"><RotateCcw size={14} aria-hidden="true" /></button>
+      <span className={styles.toolbarHint}>Ctrl + اسکرول · کشیدن برای جابه‌جایی</span>
+    </div>}
     {!mini && (comparison || usableReferenceLine !== undefined) && <div className={styles.legend} role="list" aria-label="راهنمای نمودار">
       <span className={styles.legendItem} role="listitem">
         <i className={styles.legendStroke} style={{ "--legend-color": color } as CSSProperties} />

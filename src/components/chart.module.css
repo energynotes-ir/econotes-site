@@ -3,6 +3,53 @@
   min-width: 0;
 }
 
+.chartToolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  margin: 0 2px 3px;
+  direction: rtl;
+  color: var(--muted, #536c69);
+}
+
+.toolbarLabel {
+  margin-left: 5px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.toolbarButton {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #536c69;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.toolbarButton:hover {
+  border-color: #b8d4cb;
+  background: #eaf5f1;
+  color: #0f645c;
+}
+
+.toolbarButton:focus-visible {
+  outline: 2px solid #46ceb6;
+  outline-offset: 2px;
+}
+
+.toolbarHint {
+  margin-right: auto;
+  color: var(--muted, #536c69);
+  font-size: 9px;
+  white-space: nowrap;
+}
+
 .plot {
   width: 100%;
   min-width: 0;
@@ -45,6 +92,10 @@
 }
 
 @media (max-width: 630px) {
+  .toolbarHint {
+    display: none;
+  }
+
   .legend {
     gap: 7px 14px;
     font-size: 10px;
