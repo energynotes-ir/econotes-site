@@ -1,4 +1,5 @@
 import json
+import hashlib
 import os
 import tempfile
 import unittest
@@ -6,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from api.app.db import database
+from scripts.check_static_snapshot import check_snapshot
 from scripts.export_static_data import export_static_data
 
 
@@ -52,9 +54,29 @@ class StaticExportTests(unittest.TestCase):
                            VALUES ('رویداد پیشنهادی آزمون', '2026-05-06', 'policy', 'fixture', 'proposed', '2026-05-05T00:00:00Z')"""
                     )
                 summary = export_static_data(output)
+                self.assertIn("verified", check_snapshot(output))
+                payload = json.loads((output / "api/v1/dashboard-data.json").read_text(encoding="utf-8"))
+                first_id = payload["static_snapshot_id"]
+                archive = output / "snapshots" / (first_id.removeprefix("sha256:") + ".json")
+                original = archive.read_bytes()
+                repeated = export_static_data(output)
+                self.assertEqual(repeated["dashboard_snapshot_id"], first_id)
+                self.assertEqual(archive.read_bytes(), original)
+                archive.write_bytes(b"tampered")
+                with self.assertRaisesRegex(ValueError, "does not match"):
+                    export_static_data(output)
+                self.assertEqual(archive.read_bytes(), b"tampered")
+                archive.write_bytes(original)
+                with database() as connection:
+                    connection.execute("UPDATE observations SET value = 123 WHERE series_id = 'tedpix'")
+                changed = export_static_data(output)
+                self.assertIn("verified", check_snapshot(output))
+                self.assertNotEqual(changed["dashboard_snapshot_id"], first_id)
+                self.assertEqual(archive.read_bytes(), original)
 
-            payload = json.loads((output / "api/v1/dashboard-data.json").read_text(encoding="utf-8"))
             events = json.loads((output / "api/v1/events.json").read_text(encoding="utf-8"))
+            self.assertEqual(hashlib.sha256(original).hexdigest(), first_id.removeprefix("sha256:"))
+            self.assertEqual(json.loads(original)["items"][0]["points"][0]["value"], 7_594_957.3)
             self.assertEqual(summary["series"], 1)
             self.assertEqual(summary["events"], 1)
             self.assertEqual(payload["items"][0]["points"][0]["value"], 7_594_957.3)

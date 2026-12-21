@@ -4,11 +4,11 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef } from "react";
 import type { CSSProperties } from "react";
 import type { EChartsOption, EChartsType, Payload } from "echarts";
-import { RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
-import { alignEventAnnotations, scatterChartData, type EventAnnotation } from "@/lib/analytics";
+import { Database, RotateCcw, ZoomIn, ZoomOut } from "lucide-react";
+import { alignAnomalyAnnotations, alignEventAnnotations, scatterChartData, type AnomalyAnnotation, type EventAnnotation } from "@/lib/analytics";
 import type { Point } from "@/lib/data";
 import { formatDate, formatNumber } from "@/lib/data";
-import { chartColors } from "@/lib/theme";
+import { chartColors, resolveThemeColor } from "@/lib/theme";
 import styles from "./chart.module.css";
 
 const ReactECharts = dynamic(() => import("echarts-for-react"), { ssr: false });
@@ -55,6 +55,7 @@ type Props = {
   showMarkers?: boolean;
   eventDates?: string[];
   events?: EventAnnotation[];
+  anomalies?: AnomalyAnnotation[];
   domain?: [number, number];
   referenceLine?: number;
   referenceLabel?: string;
@@ -65,6 +66,11 @@ type Props = {
   showToolbar?: boolean;
   precision?: number;
   axisPrecision?: number;
+  annualPeriod?: boolean;
+  showDataTable?: boolean;
+  transformLabel?: string;
+  effectiveSampleCount?: number;
+  sampleWindow?: number;
 };
 
 export default function Chart({
@@ -80,6 +86,7 @@ export default function Chart({
   showMarkers = false,
   eventDates = [],
   events = [],
+  anomalies = [],
   domain,
   referenceLine,
   referenceLabel,
@@ -88,10 +95,20 @@ export default function Chart({
   syncGroup,
   smooth = false,
   showToolbar = true,
+  annualPeriod = false,
   precision = 2,
   axisPrecision = 1,
+  showDataTable = true,
+  transformLabel,
+  effectiveSampleCount,
+  sampleWindow,
 }: Props) {
   const chartRef = useRef<EChartsType | null>(null);
+  const resolvedChartColors = Object.fromEntries(
+    Object.entries(chartColors).map(([key, value]) => [key, resolveThemeColor(value)]),
+  ) as typeof chartColors;
+  const resolvedColor = resolveThemeColor(color);
+  const resolvedComparisonColor = comparison ? resolveThemeColor(comparison.color) : undefined;
   const visible = points
     .filter((point) => Number.isFinite(point.value))
     .sort((left, right) => left.date.localeCompare(right.date));
@@ -116,6 +133,7 @@ export default function Chart({
     .map((date) => dates.find((candidate) => candidate >= date))
     .filter((date): date is string => Boolean(date)))];
   const eventMarks = alignEventAnnotations(events, dates);
+  const anomalyMarks = alignAnomalyAnnotations(anomalies, dates);
   const usableReferenceLine = Number.isFinite(referenceLine) ? referenceLine : undefined;
   const baselineLabel = referenceLabel ?? (usableReferenceLine === 0
     ? "مرجع صفر"
@@ -152,13 +170,17 @@ export default function Chart({
   const yAxisMax = domain?.[1] ?? (observedRange === 0 && usableReferenceLine !== undefined
     ? usableReferenceLine + axisPadding
     : referenceMax);
-  const enableZoom = !mini && dates.length > 1 && (type === "line" || visible.length >= 30);
+  const enableZoom = !mini && dates.length > 1 && (Boolean(syncGroup) || type === "line" || visible.length >= 30);
+  const dataTableDates = dates.filter((date) => primary.has(date) || secondary?.has(date));
+  const dataTableLimit = 240;
+  const dataTableRows = dataTableDates.length > dataTableLimit ? dataTableDates.slice(-dataTableLimit) : dataTableDates;
+  const dataTableTruncated = dataTableRows.length < dataTableDates.length;
 
   const markLineData = [
     ...(usableReferenceLine === undefined ? [] : [{
       name: baselineLabel,
       yAxis: usableReferenceLine,
-      lineStyle: { color: chartColors.reference, type: "dashed" as const, width: 1, opacity: 0.85 },
+      lineStyle: { color: resolvedChartColors.reference, type: "dashed" as const, width: 1, opacity: 0.85 },
       label: { show: false },
       tooltip: { show: false },
     }]),
@@ -166,17 +188,34 @@ export default function Chart({
       ...marks.map((date) => ({
         name: "رویداد · " + formatDate(date),
         xAxis: date,
-        lineStyle: { color: chartColors.event, type: "dotted" as const, width: 1, opacity: 0.62 },
+        lineStyle: { color: resolvedChartColors.event, type: "dotted" as const, width: 1, opacity: 0.62 },
         label: { show: false },
       })),
       ...eventMarks.map((event) => ({
         name: event.title + " · " + formatDate(event.date) + " · " + event.category,
         xAxis: event.chartDate,
-        lineStyle: { color: chartColors.event, type: "dotted" as const, width: 1.1, opacity: 0.75 },
+        lineStyle: { color: resolvedChartColors.event, type: "dotted" as const, width: 1.1, opacity: 0.75 },
         label: { show: false },
       })),
     ] : []),
   ];
+
+  const anomalyPoints = anomalyMarks.flatMap((anomaly) => {
+    const point = primary.get(anomaly.chartDate);
+    if (!point) return [];
+    return [{
+      name: anomaly.title + " · " + formatDate(anomaly.date),
+      coord: [Date.parse(anomaly.chartDate + "T00:00:00Z"), point.value] as [number, number],
+      value: point.value,
+      symbolSize: 9,
+      symbol: "circle" as const,
+      itemStyle: {
+        color: resolvedChartColors.anomaly,
+        borderColor: resolvedChartColors.plot,
+        borderWidth: 1.5,
+      },
+    }];
+  });
 
   const linePoints = (lookup: Map<string, Point> | null) => dates.map((date) => [
     Date.parse(date + "T00:00:00Z"),
@@ -196,8 +235,8 @@ export default function Chart({
     showSymbol: true,
     symbol: "circle" as const,
     symbolSize: 8,
-    itemStyle: { color, borderColor: chartColors.plot, borderWidth: 1.5 },
-    emphasis: { focus: "series" as const, scale: true, itemStyle: { borderColor: chartColors.text, borderWidth: 2 } },
+    itemStyle: { color: resolvedColor, borderColor: resolvedChartColors.plot, borderWidth: 1.5 },
+    emphasis: { focus: "series" as const, scale: true, itemStyle: { borderColor: resolvedChartColors.text, borderWidth: 2 } },
     markLine,
   } : type === "bar" ? {
     name,
@@ -207,8 +246,13 @@ export default function Chart({
     barMinWidth: 2,
     barMaxWidth: 14,
     barGap: "10%",
-    itemStyle: { color, borderRadius: [2, 2, 0, 0] },
+    itemStyle: { color: resolvedColor, borderRadius: [2, 2, 0, 0] },
     emphasis: { focus: "series" as const, itemStyle: { opacity: 0.82 } },
+    markPoint: anomalyPoints.length ? {
+      symbol: "circle",
+      label: { show: false },
+      data: anomalyPoints,
+    } : undefined,
     markLine,
   } : {
     name,
@@ -220,9 +264,14 @@ export default function Chart({
     showSymbol: showMarkers && !mini,
     symbol: "circle" as const,
     symbolSize: 5,
-    lineStyle: { color, width: mini ? 1.8 : 2.4 },
-    itemStyle: { color },
+    lineStyle: { color: resolvedColor, width: mini ? 1.8 : 2.4 },
+    itemStyle: { color: resolvedColor },
     emphasis: { focus: "series" as const, lineStyle: { width: 3 } },
+    markPoint: anomalyPoints.length ? {
+      symbol: "circle",
+      label: { show: false },
+      data: anomalyPoints,
+    } : undefined,
     areaStyle: area ? {
       color: {
         type: "linear" as const,
@@ -231,14 +280,15 @@ export default function Chart({
         x2: 0,
         y2: 1,
         colorStops: [
-          { offset: 0, color: color + "30" },
-          { offset: 1, color: color + "00" },
+          { offset: 0, color: resolvedColor + "30" },
+          { offset: 1, color: resolvedColor + "00" },
         ],
       },
     } : undefined,
     markLine,
   };
   const option: EChartsOption = {
+    backgroundColor: resolvedChartColors.plot,
     animation: false,
     grid: mini
       ? { left: 1, right: 1, top: 3, bottom: 1 }
@@ -255,18 +305,18 @@ export default function Chart({
     tooltip: mini ? { show: false } : {
       trigger: type === "scatter" ? "item" : "axis",
       confine: true,
-      backgroundColor: chartColors.tooltipBackground,
-      borderColor: chartColors.tooltipBorder,
+      backgroundColor: resolvedChartColors.tooltipBackground,
+      borderColor: resolvedChartColors.tooltipBorder,
       borderWidth: 1,
       borderRadius: 9,
       padding: [10, 12],
-      extraCssText: "box-shadow:0 12px 30px rgba(4,18,25,.28);",
-      textStyle: { color: chartColors.tooltipText, fontFamily: "Vazirmatn", fontSize: 12 },
+      extraCssText: "box-shadow:0 14px 34px rgba(114,104,103,.18);",
+      textStyle: { color: resolvedChartColors.tooltipText, fontFamily: "Vazirmatn", fontSize: 12 },
       axisPointer: {
         type: "cross",
         snap: true,
-        lineStyle: { color: chartColors.crosshair, type: "dashed", width: 1 },
-        crossStyle: { color: chartColors.crosshair, type: "dashed", width: 1 },
+        lineStyle: { color: resolvedChartColors.crosshair, type: "dashed", width: 1 },
+        crossStyle: { color: resolvedChartColors.crosshair, type: "dashed", width: 1 },
       },
       formatter: (items: unknown) => {
         if (type === "scatter") {
@@ -277,11 +327,17 @@ export default function Chart({
           if (!item.data) return "";
           const value = item.data.value[1];
           const detail = item.data.pointLabel
-            ? "<div style=\"margin-top:7px;color:" + chartColors.accent + "\">" + escapeHtml(item.data.pointLabel) + "</div>"
+            ? "<div style=\"margin-top:7px;color:" + resolvedChartColors.accent + "\">" + escapeHtml(item.data.pointLabel) + "</div>"
             : "";
-          return "<div style=\"min-width:160px;text-align:right\"><b>" + formatDate(item.data.pointDate) +
+          const method = transformLabel
+            ? "<div style=\"margin-top:7px;color:" + resolvedChartColors.muted + ";font-size:11px\">تبدیل: " + escapeHtml(transformLabel) + "</div>"
+            : "";
+          const sample = Number.isFinite(effectiveSampleCount)
+            ? "<div style=\"margin-top:4px;color:" + resolvedChartColors.muted + ";font-size:11px\">نمونهٔ مؤثر: " + formatNumber(effectiveSampleCount!, 0) + (Number.isFinite(sampleWindow) ? " · پنجره: " + formatNumber(sampleWindow!, 0) + " مشاهده" : "") + "</div>"
+            : "";
+          return "<div style=\"min-width:160px;text-align:right\"><b>" + (annualPeriod ? "سال " + item.data.pointDate.slice(0, 4) : formatDate(item.data.pointDate)) +
             "</b><div style=\"margin-top:7px\">" + (item.marker ?? "") + " " + escapeHtml(name) + ": <b>" +
-            formatNumber(value, precision) + "</b> " + escapeHtml(unit) + "</div>" + detail + "</div>";
+            formatNumber(value, precision) + "</b> " + escapeHtml(unit) + "</div>" + method + sample + detail + "</div>";
         }
 
         const rows = items as Array<{
@@ -310,15 +366,15 @@ export default function Chart({
         ].filter((row): row is NonNullable<typeof row> => row !== null);
         if (!values.length) return "";
 
-        const dateLabel = "<b>" + formatDate(date) + "</b><div style=\"color:" + chartColors.muted +
+        const dateLabel = annualPeriod ? "<b>سال " + date.slice(0, 4) + "</b>" : "<b>" + formatDate(date) + "</b><div style=\"color:" + resolvedChartColors.muted +
           ";font-size:11px;direction:ltr;text-align:right\">" + date + "</div>";
         const valueRows = values.map(({ point: valuePoint, name: valueName, marker }) => {
           const originalDate = valuePoint.sourceDate;
           const sourceLabel = originalDate && originalDate !== date
-            ? "<div style=\"color:" + chartColors.muted + ";font-size:11px\">تاریخ مشاهده اصلی: " + formatDate(originalDate) + "</div>"
+            ? "<div style=\"color:" + resolvedChartColors.muted + ";font-size:11px\">تاریخ مشاهده اصلی: " + formatDate(originalDate) + "</div>"
             : "";
           const provenance = hasProvenance
-            ? "<div style=\"color:" + chartColors.muted + ";font-size:11px;margin-top:4px\">انتشار منبع: " +
+            ? "<div style=\"color:" + resolvedChartColors.muted + ";font-size:11px;margin-top:4px\">انتشار منبع: " +
               (valuePoint.sourcePublishedAt ? escapeHtml(formatTimestamp(valuePoint.sourcePublishedAt)) : "ثبت نشده") +
               "<br/>دریافت Econotes: " + (valuePoint.retrievedAt ? escapeHtml(formatTimestamp(valuePoint.retrievedAt)) : "نامشخص") +
               "</div>"
@@ -327,28 +383,34 @@ export default function Chart({
             formatNumber(valuePoint.value, precision) + "</b> " + escapeHtml(unit) + sourceLabel + provenance + "</div>";
         }).join("");
         const symbol = point?.symbol
-          ? "<div style=\"margin-top:7px;color:" + chartColors.accent + "\">" + escapeHtml(point.symbol) + "</div>"
+          ? "<div style=\"margin-top:7px;color:" + resolvedChartColors.accent + "\">" + escapeHtml(point.symbol) + "</div>"
           : "";
-        return "<div style=\"min-width:170px;text-align:right\">" + dateLabel + valueRows + symbol + "</div>";
+        const method = transformLabel
+          ? "<div style=\"margin-top:8px;color:" + resolvedChartColors.muted + ";font-size:11px\">تبدیل: " + escapeHtml(transformLabel) + "</div>"
+          : "";
+        const sample = Number.isFinite(effectiveSampleCount)
+          ? "<div style=\"margin-top:4px;color:" + resolvedChartColors.muted + ";font-size:11px\">نمونهٔ مؤثر: " + formatNumber(effectiveSampleCount!, 0) + (Number.isFinite(sampleWindow) ? " · پنجره: " + formatNumber(sampleWindow!, 0) + " مشاهده" : "") + "</div>"
+          : "";
+        return "<div style=\"min-width:170px;text-align:right\">" + dateLabel + valueRows + symbol + method + sample + "</div>";
       },
     },
     xAxis: {
       type: "time",
       boundaryGap: ["2%", "2%"],
       show: !mini,
-      axisLine: { lineStyle: { color: chartColors.axis, width: 1 } },
+      axisLine: { lineStyle: { color: resolvedChartColors.axis, width: 1 } },
       axisTick: { show: false },
       axisLabel: {
-        color: chartColors.muted,
+        color: resolvedChartColors.muted,
         fontFamily: "Vazirmatn",
         fontSize: 10,
-        formatter: (value: string | number) => formatAxisDate(value, dateSpanDays),
+        formatter: (value: string | number) => annualPeriod ? String(new Date(value).getUTCFullYear()) : formatAxisDate(value, dateSpanDays),
         hideOverlap: true,
         margin: 12,
       },
       axisPointer: {
         label: {
-          formatter: ({ value }) => formatExactAxisDate(value),
+          formatter: ({ value }) => annualPeriod ? String(new Date(value).getUTCFullYear()) : formatExactAxisDate(value),
         },
       },
       splitLine: { show: false },
@@ -362,11 +424,11 @@ export default function Chart({
       name: mini || !unit ? undefined : unit,
       nameLocation: "end",
       nameGap: 9,
-      nameTextStyle: { color: chartColors.muted, fontFamily: "Vazirmatn", fontSize: 10 },
+      nameTextStyle: { color: resolvedChartColors.muted, fontFamily: "Vazirmatn", fontSize: 10 },
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
-        color: chartColors.muted,
+        color: resolvedChartColors.muted,
         fontFamily: "Vazirmatn",
         fontSize: 10,
         margin: 9,
@@ -377,7 +439,7 @@ export default function Chart({
             : formatNumber(value, axisPrecision),
       },
       splitNumber: 4,
-      splitLine: { lineStyle: { color: chartColors.grid, type: "solid", width: 1 } },
+      splitLine: { lineStyle: { color: resolvedChartColors.grid, type: "solid", width: 1 } },
     },
     series: [
       mainSeries,
@@ -391,8 +453,8 @@ export default function Chart({
         showSymbol: false,
         symbol: "circle" as const,
         symbolSize: 5,
-        lineStyle: { color: comparison.color, width: 2.1, type: "dashed" as const },
-        itemStyle: { color: comparison.color },
+        lineStyle: { color: resolvedComparisonColor, width: 2.1, type: "dashed" as const },
+        itemStyle: { color: resolvedComparisonColor },
         emphasis: { focus: "series" as const, lineStyle: { width: 2.8 } },
       }] : []),
     ],
@@ -411,8 +473,16 @@ export default function Chart({
   }, [syncGroup]);
 
   if (!visible.length) {
-    return <div className={mini ? "chart-placeholder" : "chart-empty"} style={{ height }} role="status">
-      {mini ? "" : "داده کافی برای این نمودار وجود ندارد."}
+    const emptyDetail = Number.isFinite(sampleWindow)
+      ? `این سنجه با پنجرهٔ ${formatNumber(sampleWindow!, 0)} مشاهده محاسبه می‌شود؛ در بازهٔ انتخاب‌شده نمونهٔ کافی نداریم.`
+      : "بازهٔ دیگری را امتحان کنید یا پوشش منبع را در شناسنامهٔ شاخص ببینید.";
+    return <div className={mini ? "chart-placeholder" : "chart-empty"} style={{ height }} role="status" aria-live="polite">
+      {mini ? "" : <div className="chart-empty-content">
+        <span className="chart-empty-mark" aria-hidden="true"><Database size={17} strokeWidth={1.8} /></span>
+        <code>insufficient_data</code>
+        <strong>دادهٔ کافی برای این نمودار وجود ندارد.</strong>
+        <small>{emptyDetail}</small>
+      </div>}
     </div>;
   }
 
@@ -495,7 +565,7 @@ export default function Chart({
   const latestPoint = visible.at(-1)!;
   const chartKind = type === "scatter" ? "پراکندگی" : type === "bar" ? "ستونی زمانی" : "زمانی";
   const ariaLabel = name + "؛ نمودار " + chartKind +
-    (unit ? "؛ واحد " + unit : "") + "؛ از " + formatDate(firstPoint.date) + " تا " + formatDate(latestPoint.date) +
+    (unit ? "؛ واحد " + unit : "") + "؛ از " + (annualPeriod ? firstPoint.date.slice(0, 4) : formatDate(firstPoint.date)) + " تا " + (annualPeriod ? latestPoint.date.slice(0, 4) : formatDate(latestPoint.date)) +
     "؛ آخرین مقدار " + formatNumber(latestPoint.value, precision) + (unit ? " " + unit : "") +
     (comparison && comparisonVisible?.length
       ? "؛ همراه با " + comparison.name + " تا " + formatDate(comparisonVisible.at(-1)!.date)
@@ -505,23 +575,33 @@ export default function Chart({
   return <div className={styles.shell}>
     {!mini && enableZoom && showToolbar && <div className={styles.chartToolbar} role="group" aria-label="کنترل بازهٔ نمودار">
       <span className={styles.toolbarLabel}>بازهٔ دید</span>
-      <button type="button" className={styles.toolbarButton} onClick={() => changeZoom("in")} title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی نمودار"><ZoomIn size={16} aria-hidden="true" /></button>
-      <button type="button" className={styles.toolbarButton} onClick={() => changeZoom("out")} title="کوچک‌نمایی" aria-label="کوچک‌نمایی نمودار"><ZoomOut size={16} aria-hidden="true" /></button>
-      <button type="button" className={styles.toolbarButton} onClick={() => changeZoom("reset")} title="نمایش تمام بازه" aria-label="بازنشانی بازهٔ نمودار"><RotateCcw size={14} aria-hidden="true" /></button>
-      <span className={styles.toolbarHint}>Ctrl + اسکرول · کشیدن برای جابه‌جایی</span>
+      <div className={styles.toolbarGroup}>
+        <button type="button" className={styles.toolbarButton} onClick={() => changeZoom("in")} title="بزرگ‌نمایی" aria-label="بزرگ‌نمایی نمودار"><ZoomIn size={15} aria-hidden="true" /><span>نزدیک‌تر</span></button>
+        <button type="button" className={styles.toolbarButton} onClick={() => changeZoom("out")} title="کوچک‌نمایی" aria-label="کوچک‌نمایی نمودار"><ZoomOut size={15} aria-hidden="true" /><span>دورتر</span></button>
+        <button type="button" className={styles.toolbarButton} onClick={() => changeZoom("reset")} title="نمایش تمام بازه" aria-label="بازنشانی بازهٔ نمودار"><RotateCcw size={14} aria-hidden="true" /><span>کل بازه</span></button>
+      </div>
+      <span className={styles.toolbarHint}><kbd>Ctrl</kbd> + اسکرول · کشیدن برای جابه‌جایی</span>
     </div>}
-    {!mini && (comparison || usableReferenceLine !== undefined) && <div className={styles.legend} role="list" aria-label="راهنمای نمودار">
+    {!mini && (comparison || usableReferenceLine !== undefined || eventDates.length > 0 || events.length > 0 || anomalies.length > 0) && <div className={styles.legend} role="list" aria-label="راهنمای نمودار">
       <span className={styles.legendItem} role="listitem">
-        <i className={styles.legendStroke} style={{ "--legend-color": color } as CSSProperties} />
+        <i className={styles.legendStroke} style={{ "--legend-color": resolvedColor } as CSSProperties} />
         {name}
       </span>
       {comparison && <span className={styles.legendItem} role="listitem">
-        <i className={styles.legendStroke + " " + styles.legendStrokeDashed} style={{ "--legend-color": comparison.color } as CSSProperties} />
+        <i className={styles.legendStroke + " " + styles.legendStrokeDashed} style={{ "--legend-color": resolvedComparisonColor } as CSSProperties} />
         {comparison.name}
       </span>}
       {usableReferenceLine !== undefined && <span className={styles.legendItem} role="listitem">
         <i className={styles.legendStroke + " " + styles.legendReference} />
         {baselineLabel}
+      </span>}
+      {(eventDates.length > 0 || events.length > 0) && <span className={styles.legendItem} role="listitem">
+        <i className={styles.legendStroke + " " + styles.legendEvent} />
+        رویداد منبع‌دار
+      </span>}
+      {anomalies.length > 0 && <span className={styles.legendItem} role="listitem">
+        <i className={styles.legendStroke + " " + styles.legendAnomaly} />
+        ناهنجاری آماری · توصیفی · {formatNumber(anomalyMarks.length)} مورد
       </span>}
     </div>}
     <div className={styles.plot} role={mini ? undefined : "img"} aria-label={mini ? undefined : ariaLabel}>
@@ -534,5 +614,27 @@ export default function Chart({
         style={{ height, width: "100%" }}
       />
     </div>
+    {!mini && showDataTable && <details className={styles.dataTableDisclosure}>
+      <summary>جدول دادهٔ نمودار</summary>
+      <div className={styles.dataTableMeta}>
+        {dataTableTruncated ? `آخرین ${formatNumber(dataTableRows.length)} مشاهده از ${formatNumber(dataTableDates.length)}` : `${formatNumber(dataTableRows.length)} مشاهده`}
+        {unit ? ` · واحد: ${unit}` : ""}
+      </div>
+      <div className={styles.dataTableWrap}>
+        <table className={styles.dataTable}>
+          <caption>{name} · دادهٔ قابل خواندن و کپی</caption>
+          <thead><tr><th scope="col">تاریخ</th><th scope="col">{name}</th>{comparison && <th scope="col">{comparison.name}</th>}</tr></thead>
+          <tbody>{dataTableRows.map((date) => {
+            const primaryPoint = primary.get(date);
+            const secondaryPoint = secondary?.get(date);
+            return <tr key={date}>
+              <th scope="row"><time dateTime={date}>{annualPeriod ? date.slice(0, 4) : formatDate(date)}</time></th>
+              <td>{primaryPoint ? formatNumber(primaryPoint.value, precision) : "—"}</td>
+              {comparison && <td>{secondaryPoint ? formatNumber(secondaryPoint.value, precision) : "—"}</td>}
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>
+    </details>}
   </div>;
 }

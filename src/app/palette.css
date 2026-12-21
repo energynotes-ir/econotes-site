@@ -1,0 +1,26 @@
+/*
+ * EcoNotes palette source of truth.
+ *
+ * Components consume these variables through the semantic aliases in
+ * enterprise.css and lib/theme.ts. A palette revision should start here so
+ * the shell, charts and data cards move together.
+ */
+:root {
+  --ec-color-cream: #EFE8DD;
+  --ec-color-blush: #D2E1DF;
+  --ec-color-panel: #F8F4EE;
+  --ec-color-panel-2: #FFFCF7;
+  --ec-color-line: #C1CDCA;
+  --ec-color-charcoal: #303841;
+  --ec-color-muted: #56636A;
+  --ec-color-faint: #657378;
+  --ec-color-mint: #76ABAE;
+  --ec-color-coral: #FF5722;
+  --ec-color-sage: #4D777B;
+  --ec-color-violet: #806A70;
+  --ec-color-orange: #B84621;
+  --ec-color-grid: #D5DEDA;
+  --ec-color-accent-ink: #365F63;
+  --ec-color-danger-ink: #A3310D;
+  --ec-color-on-orange: #1C2229;
+}

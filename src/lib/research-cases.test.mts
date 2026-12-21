@@ -15,13 +15,51 @@ registerHooks({
 
 const { quarterlyCpiCase, sharedSessionCase } = await import("./research-cases.ts");
 const { researchCaseCsvRows, researchCaseManifest } = await import("./research-case-exports.ts");
+const { dailyCaseDiagnostics } = await import("./research-case-diagnostics.ts");
+const { withinVisibleDates } = await import("./date-range.ts");
+const { periodPoints, seriesCsvRows } = await import("./data.ts");
 
-function makeSeries(id: string, points: { date: string; value: number }[]): Series {
+function makeSeries(id: string, points: Series["points"]): Series {
   return {
     id, title: id, shortTitle: id, group: "markets", unit: "index", frequency: "daily",
     source: "test source", description: "test fixture", color: "#000000", points,
   };
 }
+
+test("derived charts respect both visible date boundaries and empty selections", () => {
+  const points = ["2025-01-01", "2025-02-01", "2025-03-01", "2025-04-01"].map((date, index) => ({ date, value: index }));
+  assert.deepEqual(withinVisibleDates(points, points.slice(1, 3)), points.slice(1, 3));
+  assert.deepEqual(withinVisibleDates(points, []), []);
+  assert.deepEqual(withinVisibleDates(points, [{ date: "2025-05-01" }]), []);
+});
+
+test("series CSV preserves the selected observations and their source records", () => {
+  const item = makeSeries("example", [
+    { date: "2025-01-01", value: 10 },
+    { date: "2025-02-01", value: 12, sourceRecordId: "record-2", sourcePublishedAt: "2025-02-02T00:00:00Z", retrievedAt: "2025-02-03T00:00:00Z" },
+  ]);
+  const rows = seriesCsvRows(item, item.points.slice(1), "بازهٔ دلخواه", "sha256:fixture");
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows[0].slice(-2), ["source_record_id", "dataset_snapshot_id"]);
+  assert.deepEqual(rows[1].slice(-4), ["2025-02-02T00:00:00Z", "2025-02-03T00:00:00Z", "record-2", "sha256:fixture"]);
+  assert.equal(rows[1][2], "2025-02-01");
+  assert.equal(rows[1][7], "بازهٔ دلخواه");
+});
+
+test("calendar ranges clamp month ends consistently for series and research cases", () => {
+  const points = [
+    { date: "2024-02-28", value: 90 },
+    { date: "2024-02-29", value: 100 },
+    { date: "2024-03-31", value: 110 },
+  ];
+  const left = makeSeries("left", points);
+  const right = makeSeries("right", points);
+
+  assert.deepEqual(periodPoints(points, 1).map((point) => point.date), ["2024-02-29", "2024-03-31"]);
+  assert.deepEqual(sharedSessionCase(left, right, 1).leftLevels.map((point) => point.date), ["2024-02-29", "2024-03-31"]);
+  assert.deepEqual(quarterlyCpiCase(left, right, 1).leftLevels.map((point) => point.date), ["2024-02-29", "2024-03-31"]);
+  assert.deepEqual(periodPoints([{ date: "2023-02-28", value: 1 }, { date: "2024-02-29", value: 2 }], 12).map((point) => point.date), ["2023-02-28", "2024-02-29"]);
+});
 
 test("daily case uses exact shared dates and measures changes across the true interval", () => {
   const left = makeSeries("left", [
@@ -55,7 +93,13 @@ test("daily case uses exact shared dates and measures changes across the true in
 
   const manifest = researchCaseManifest("usd-tedpix", result, left, right, 12, "2026-01-08T00:00:00Z");
   assert.equal(manifest.case_id, "usd-tedpix");
+  assert.equal(manifest.method_version, "1.0.1");
+  assert.match(manifest.parameters.range_rule, /last day of the target month/);
   assert.equal(manifest.dataset_snapshot_at, "2026-01-08T00:00:00Z");
+  assert.equal(manifest.dataset_snapshot_id, null);
+  assert.equal(manifest.dataset_snapshot_url, null);
+  assert.equal(researchCaseManifest("usd-tedpix", result, left, right, 12, null, "sha256:fixture").dataset_snapshot_id, "sha256:fixture");
+  assert.equal(researchCaseManifest("usd-tedpix", result, left, right, 12, null, "sha256:fixture", "https://example.com/snapshot.json").dataset_snapshot_url, "https://example.com/snapshot.json");
   assert.equal(manifest.parameters.sample_n, result.observations.length);
   assert.equal(manifest.parameters.shared_level_n, result.commonLevels);
   assert.deepEqual(manifest.series.map((item) => item.observations.map((point) => point.date)), [
@@ -148,6 +192,19 @@ test("both research exports reproduce the pinned static data bundle", async () =
       result.leftLevels.map((point) => [point.date, point.value]),
       result.rightLevels.map((point) => [point.date, point.value]),
     ]);
+    if (scenario.id === "usd-tedpix") {
+      const exported = JSON.parse(JSON.stringify(manifest));
+      const advanced = exported.advanced_analysis;
+      assert.ok(advanced);
+      assert.ok(advanced.regime_input_history[0].date < scenario.expectedStart);
+      assert.ok(advanced.regime_input_history.some((point: { date: string }) => !result.leftLevels.some((level) => level.date === point.date)));
+      const reproduced = dailyCaseDiagnostics(result, advanced.regime_input_history);
+      assert.deepEqual(JSON.parse(JSON.stringify(reproduced.lag)), advanced.lag_correlations);
+      assert.deepEqual(JSON.parse(JSON.stringify(reproduced.halves)), advanced.subperiod_correlations);
+      assert.deepEqual(JSON.parse(JSON.stringify(reproduced.regimes)), advanced.regime_correlations);
+    } else {
+      assert.equal(manifest.advanced_analysis, null);
+    }
     assert.deepEqual(csv.slice(1).map((row) => row.slice(0, 9)), result.observations.map((row) => [
       row.previousDate, row.date, row.intervalDays, row.leftPreviousLevel, row.leftLevel,
       row.rightPreviousLevel, row.rightLevel, row.leftChange, row.rightChange,

@@ -1,4 +1,5 @@
 import { correlation, rollingCorrelationFromPairs, type PairedChange } from "./analytics";
+import { subtractCalendarMonths } from "./date-range";
 import type { Point, Series } from "./data";
 
 export type ResearchObservation = {
@@ -32,17 +33,15 @@ function ordered(points: Point[]) {
   return [...points].filter((point) => Number.isFinite(point.value)).sort((a, b) => a.date.localeCompare(b.date));
 }
 
-function cutoffFromLatest(points: Point[], months: 3 | 12 | null) {
+function cutoffFromLatest(points: Point[], months: 1 | 3 | 12 | null) {
   if (months === null || points.length === 0) return null;
-  const date = new Date(`${points.at(-1)!.date}T00:00:00Z`);
-  date.setUTCMonth(date.getUTCMonth() - months);
-  return date.toISOString().slice(0, 10);
+  return subtractCalendarMonths(points.at(-1)!.date, months);
 }
 
 export function sharedSessionCase(
   left: Series,
   right: Series,
-  months: 3 | 12 | null,
+  months: 1 | 3 | 12 | null,
 ): CaseResult {
   const leftPoints = ordered(left.points);
   const rightByDate = new Map(ordered(right.points).map((point) => [point.date, point]));
@@ -101,7 +100,7 @@ function monthOrdinal(date: string) {
 export function quarterlyCpiCase(
   liquidity: Series,
   cpi: Series,
-  months: 3 | 12 | null,
+  months: 1 | 3 | 12 | null,
 ): CaseResult {
   const liquidityByDate = new Map(ordered(liquidity.points).map((point) => [point.date, point]));
   const allLevels = ordered(cpi.points).flatMap((cpiPoint) => {

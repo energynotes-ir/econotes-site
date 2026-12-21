@@ -185,8 +185,14 @@ export default function RiskDesk({
                   </td>
                   <td>
                     <div className="percentile-cell">
-                      <span>{formatNumber(stats.percentile ?? NaN)} / ۱۰۰</span>
-                      <meter min={0} max={100} value={stats.percentile ?? 0} aria-label={`صدک نوسان ${item.shortTitle}`} />
+                      <span aria-hidden="true">{formatNumber(stats.percentile ?? NaN)} / ۱۰۰</span>
+                      <meter
+                        min={0}
+                        max={100}
+                        value={stats.percentile ?? 0}
+                        aria-label={`صدک نوسان ${item.shortTitle}`}
+                        aria-valuetext={stats.percentile !== null && Number.isFinite(stats.percentile) ? `${formatNumber(stats.percentile)} از ۱۰۰` : "داده‌ای در دسترس نیست"}
+                      />
                     </div>
                   </td>
                   <td className="negative-text">{formatNumber(stats.currentDrawdown ?? NaN, 2)}٪</td>

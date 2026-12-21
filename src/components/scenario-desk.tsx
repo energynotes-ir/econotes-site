@@ -92,12 +92,12 @@ export default function ScenarioDesk({
     </div>
     <fieldset className="panel scenario-mode-control">
       <legend>الگوی شوک</legend>
-      <label><input type="radio" name="scenario-mode" value="one-period" checked={mode === "one-period"} onChange={() => changeMode("one-period")} /><span><strong>یک‌دوره‌ای</strong><small>بررسی اثر در یک دوره</small></span></label>
-      <label><input type="radio" name="scenario-mode" value="persistent" checked={mode === "persistent"} onChange={() => changeMode("persistent")} /><span><strong>تکرارشونده</strong><small>اعمال تغییر در چند دوره</small></span></label>
+      <label><input type="radio" name="scenario-mode" value="one-period" aria-label="الگوی شوک یک‌دوره‌ای" checked={mode === "one-period"} onChange={() => changeMode("one-period")} /><span><strong>یک‌دوره‌ای</strong><small>بررسی اثر در یک دوره</small></span></label>
+      <label><input type="radio" name="scenario-mode" value="persistent" aria-label="الگوی شوک تکرارشونده" checked={mode === "persistent"} onChange={() => changeMode("persistent")} /><span><strong>تکرارشونده</strong><small>اعمال تغییر در چند دوره</small></span></label>
     </fieldset>
     <div className="panel scenario-input">
       <div><label htmlFor="scenario-shock">{mode === "persistent" ? `تغییر ${driver.shortTitle} در هر دوره` : `تغییر ${driver.shortTitle} در یک دوره`}</label><strong>{shock > 0 ? "+" : ""}{formatNumber(shock, 1)}٪</strong></div>
-      <input id="scenario-shock" type="range" min={-20} max={20} step={0.5} value={shock} aria-describedby="scenario-shock-help" onChange={(e) => changeShock(Number(e.target.value))} />
+      <input id="scenario-shock" type="range" min={-20} max={20} step={0.5} value={shock} aria-label={`${driver.shortTitle}؛ تغییر شوک`} aria-describedby="scenario-shock-help" onChange={(e) => changeShock(Number(e.target.value))} />
       <div id="scenario-shock-help" className="shock-presets">{[-10, -5, 0, 5, 10].map((s) => <button type="button" key={s} className={shock === s ? "selected" : ""} aria-pressed={shock === s} onClick={() => changeShock(s)}>{formatNumber(s)}٪</button>)}</div>
       {mode === "persistent" && <div className="scenario-period-control"><label htmlFor="scenario-periods">تعداد دوره‌ها</label><div className="select-wrap"><select id="scenario-periods" value={periods} onChange={(event) => changePeriods(Number(event.target.value))}>{[1, 3, 6, 12].map((value) => <option key={value} value={value}>{formatNumber(value)} دوره</option>)}</select></div></div>}
     </div>

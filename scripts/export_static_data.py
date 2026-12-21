@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import sys
@@ -26,14 +27,26 @@ def write_json(path: Path, payload: object) -> None:
 
 
 def export_static_data(output_dir: Path) -> dict[str, int | str]:
+    dashboard = dashboard_data(limit=20_000)
+    canonical = json.dumps(dashboard, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    digest = hashlib.sha256(canonical).hexdigest()
+    archive = output_dir / "snapshots" / f"{digest}.json"
+    archive.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with archive.open("xb") as file:
+            file.write(canonical)
+    except FileExistsError:
+        if archive.read_bytes() != canonical:
+            raise ValueError(f"Snapshot archive does not match its identifier: {archive}")
+
     api_dir = output_dir / "api" / "v1"
     if api_dir.exists():
         shutil.rmtree(api_dir)
     api_dir.mkdir(parents=True, exist_ok=True)
 
     generated_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
-    dashboard = dashboard_data(limit=20_000)
     dashboard["static_snapshot_at"] = generated_at
+    dashboard["static_snapshot_id"] = f"sha256:{digest}"
     write_json(api_dir / "dashboard-data.json", dashboard)
     events = published_events()
     write_json(api_dir / "events.json", events)
@@ -59,6 +72,7 @@ def export_static_data(output_dir: Path) -> dict[str, int | str]:
 
     summary = {
         "generated_at": generated_at,
+        "dashboard_snapshot_id": f"sha256:{digest}",
         "series": len(dashboard["items"]),
         "points": sum(len(item["points"]) for item in dashboard["items"]),
         "events": len(events["items"]),

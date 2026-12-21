@@ -12,6 +12,7 @@ import {
   laggedCorrelationProfile,
   relationshipSeries,
   rollingCorrelationFromPairs,
+  rollingAnomalies,
   splitCorrelationBySubperiod,
   rollingVolatilityRegimes,
   toDailyStep,
@@ -35,6 +36,9 @@ type Props = {
   events?: MacroEvent[];
   eventsError?: string;
   regimeDriverId?: string;
+  leftTransform?: ChangeTransform;
+  rightTransform?: ChangeTransform;
+  onTransformChange?: (seriesId: string, value: ChangeTransform) => void;
 };
 
 function lastAtOrBefore(points: Point[], date: string) {
@@ -165,6 +169,9 @@ export default function PairAnalysis({
   events = [],
   eventsError = "",
   regimeDriverId = "usd-free",
+  leftTransform: controlledLeftTransform,
+  rightTransform: controlledRightTransform,
+  onTransformChange,
 }: Props) {
   const [transformOverrides, setTransformOverrides] = useState<Record<string, ChangeTransform>>({});
   const options = relationshipSeries(series);
@@ -173,10 +180,11 @@ export default function PairAnalysis({
     ?? options.find((item) => item.id !== left?.id) ?? left;
   if (!left || !right) return <div className="empty-state">برای این مقایسه دادهٔ کافی در دسترس نیست.</div>;
 
-  const leftTransform = transformOverrides[left.id] ?? defaultChangeTransform(left.unit);
-  const rightTransform = transformOverrides[right.id] ?? defaultChangeTransform(right.unit);
+  const leftTransform = controlledLeftTransform ?? transformOverrides[left.id] ?? defaultChangeTransform(left.unit);
+  const rightTransform = controlledRightTransform ?? transformOverrides[right.id] ?? defaultChangeTransform(right.unit);
   const updateTransform = (seriesId: string, value: ChangeTransform) => {
     setTransformOverrides((current) => ({ ...current, [seriesId]: value }));
+    onTransformChange?.(seriesId, value);
   };
   const normalized = normalizePair(left, right, displayMode);
   const paired = alignedChanges(
@@ -188,6 +196,7 @@ export default function PairAnalysis({
   const subperiodProfile = splitCorrelationBySubperiod(paired, 30);
   const corrWindow = dynamic.filter((point) => Number.isFinite(point.value));
   const sharedDates = [...new Set([...normalized.left, ...dynamic].map((point) => point.date))].sort();
+  const correlationAnomalies = rollingAnomalies(dynamic, Math.max(5, Math.min(windowSize, 30)), 3);
   const coarser = rank(left.frequency) >= rank(right.frequency) ? left.frequency : right.frequency;
   const scaleLabel = frequencyLabel(coarser);
   const lagUnitLabel = ({ daily: "روز", weekly: "هفته", monthly: "ماه", quarterly: "فصل" } as const)[coarser];
@@ -282,7 +291,24 @@ export default function PairAnalysis({
       </div>
       <div className="panel correlation-panel">
         <div className="panel-header"><div><span className="panel-kicker">رابطه پویا</span><h3>همبستگی متحرک تغییرها</h3></div><span className="badge badge-accent">{formatNumber(windowSize)} مشاهده</span></div>
-        <Chart points={dynamic} name="همبستگی متحرک" color={chartColors.positive} referenceLine={0} referenceLabel="همبستگی صفر" area={false} height={300} unit="ضریب همبستگی" domain={[-1, 1]} events={events} sharedDates={sharedDates} syncGroup="macro-relationships" />
+        <Chart
+          points={dynamic}
+          name="همبستگی متحرک"
+          color={chartColors.positive}
+          referenceLine={0}
+          referenceLabel="همبستگی صفر"
+          area={false}
+          height={300}
+          unit="ضریب همبستگی"
+          domain={[-1, 1]}
+          transformLabel={`${leftChangeLabel} × ${rightChangeLabel}`}
+          effectiveSampleCount={corrWindow.length}
+          sampleWindow={windowSize}
+          events={events}
+          anomalies={correlationAnomalies}
+          sharedDates={sharedDates}
+          syncGroup="macro-relationships"
+        />
         <div className="chart-footer">نقاطی که پنجره کامل ندارند نمایش داده نمی‌شوند؛ تعداد مشاهدات خام در کارت کناری آمده است.</div>
       </div>
       <div className="panel regime-panel">
@@ -305,6 +331,11 @@ export default function PairAnalysis({
         <div className="panel-header"><div><span className="panel-kicker">رویدادهای مهم</span><h3>رویدادهای بازهٔ انتخاب‌شده</h3></div><span className="badge">{formatNumber(alignedEvents.length)} رویداد</span></div>
         {eventsError ? <p className="event-panel-message" role="status">{eventsError}</p> : alignedEvents.length ? <ul className="pair-event-list">{alignedEvents.map((event) => <li key={event.id}><div><strong>{event.title}</strong><small>{formatDate(event.date)} · {event.category}{event.endsOn && event.endsOn !== event.date ? ` · تا ${formatDate(event.endsOn)}` : ""}</small></div>{event.source && <a href={event.source} target="_blank" rel="noreferrer">جزئیات</a>}</li>)}</ul> : <p className="event-panel-message">برای این بازه رویدادی ثبت نشده است.</p>}
         <p className="panel-note">تاریخ رویداد در فهرست اصلی ثبت می‌شود؛ در نمودار، خط آن روی نزدیک‌ترین مشاهدهٔ بعدی قرار می‌گیرد.</p>
+      </div>
+      <div className="panel pair-anomaly-panel">
+        <div className="panel-header"><div><span className="panel-kicker">غربال آماری</span><h3>ناهنجاری‌های همبستگی متحرک</h3></div><span className="badge">{formatNumber(correlationAnomalies.length)} مورد</span></div>
+        {correlationAnomalies.length ? <ul className="pair-anomaly-list">{correlationAnomalies.slice(-12).reverse().map((anomaly) => <li key={anomaly.id}><div><strong>{formatDate(anomaly.date)}</strong><small>{anomaly.direction === "high" ? "بالاتر از الگوی اخیر" : "پایین‌تر از الگوی اخیر"} · امتیاز {Number.isFinite(anomaly.score) ? formatNumber(anomaly.score, 2) : "بسیار بزرگ"}</small></div><span>{formatNumber(anomaly.value, 3)}</span></li>)}</ul> : <p className="event-panel-message">در این بازه ناهنجاری آماری با آستانهٔ سه امتیاز مقاوم پیدا نشد.</p>}
+        <p className="panel-note">این غربال با میانه و MAD پنجرهٔ گذشته انجام می‌شود و فقط توصیفی است؛ رویداد تقویمی، علت اقتصادی یا پیش‌بینی آینده محسوب نمی‌شود.</p>
       </div>
     </div>
     <section className="panel volatility-regime-panel">

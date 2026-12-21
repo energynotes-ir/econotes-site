@@ -1,59 +1,224 @@
 .shell {
   width: 100%;
   min-width: 0;
+  color: var(--text);
 }
 
 .chartToolbar {
   display: flex;
   align-items: center;
-  gap: 4px;
-  min-height: 32px;
-  margin: 0 2px 3px;
+  gap: 9px;
+  min-height: 38px;
+  margin: 0 2px 9px;
+  padding: 4px 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--panel-2) 82%, var(--plot-bg));
   direction: rtl;
-  color: var(--muted, #536c69);
+  color: var(--muted);
 }
 
 .toolbarLabel {
-  margin-left: 5px;
+  margin: 0 4px 0 2px;
+  color: var(--faint);
   font-size: 10px;
+  font-weight: 600;
   white-space: nowrap;
 }
 
+.toolbarGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+
 .toolbarButton {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 31px;
+  height: 29px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border: 0;
+  border-radius: 7px;
   background: transparent;
-  color: #536c69;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
+}
+
+.toolbarButton span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .toolbarButton:hover {
-  border-color: #b8d4cb;
-  background: #eaf5f1;
-  color: #0f645c;
+  background: color-mix(in srgb, var(--palette-blush) 58%, var(--panel-2));
+  color: var(--mint);
+}
+
+.toolbarButton:active {
+  transform: translateY(1px);
 }
 
 .toolbarButton:focus-visible {
-  outline: 2px solid #46ceb6;
+  outline: 2px solid var(--mint);
   outline-offset: 2px;
 }
 
 .toolbarHint {
   margin-right: auto;
-  color: var(--muted, #536c69);
+  color: var(--faint);
   font-size: 9px;
   white-space: nowrap;
+}
+
+.toolbarHint kbd {
+  display: inline-block;
+  min-width: 25px;
+  padding: 1px 5px;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--panel-2);
+  color: var(--muted);
+  font: inherit;
+  text-align: center;
 }
 
 .plot {
   width: 100%;
   min-width: 0;
   direction: ltr;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--plot-bg);
+}
+
+.dataTableDisclosure {
+  margin-top: 9px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  color: var(--muted);
+}
+
+.dataTableDisclosure summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 5px 0;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+  list-style: none;
+}
+
+.dataTableDisclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.dataTableDisclosure summary::before {
+  content: "+";
+  margin-left: 5px;
+  color: var(--mint);
+  font-size: 14px;
+  line-height: 1;
+}
+
+.dataTableDisclosure[open] summary {
+  color: var(--text);
+}
+
+.dataTableDisclosure[open] summary::before {
+  content: "−";
+}
+
+.dataTableDisclosure summary:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.dataTableMeta {
+  margin-bottom: 6px;
+  color: var(--faint);
+  font-size: 9px;
+}
+
+.dataTableWrap {
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+  direction: rtl;
+  font-size: 10px;
+  text-align: right;
+}
+
+.dataTable caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.dataTable th,
+.dataTable td {
+  padding: 7px 9px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  white-space: nowrap;
+}
+
+.dataTable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel-2);
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.dataTable tbody th {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.dataTable tbody td {
+  color: var(--text);
+  direction: ltr;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+
+.dataTable tbody tr:last-child th,
+.dataTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dataTable tbody tr:hover {
+  background: color-mix(in srgb, var(--palette-blush) 28%, transparent);
 }
 
 .legend {
@@ -62,8 +227,8 @@
   align-items: center;
   gap: 8px 18px;
   min-height: 26px;
-  margin: 10px 3px 0;
-  color: #52657a;
+  margin: 10px 3px 7px;
+  color: var(--muted);
   font: 11px/1.5 Vazirmatn, sans-serif;
 }
 
@@ -88,10 +253,35 @@
 }
 
 .legendReference {
-  border-top: 1px dashed #64748b;
+  border-top: 1px dashed var(--axis);
+}
+
+.legendEvent {
+  border-top: 2px dotted var(--palette-coral);
+}
+
+.legendAnomaly {
+  border-top: 2px dashed var(--palette-orange);
 }
 
 @media (max-width: 630px) {
+  .chartToolbar {
+    gap: 5px;
+  }
+
+  .toolbarLabel {
+    display: none;
+  }
+
+  .toolbarButton {
+    min-width: 31px;
+    padding: 6px;
+  }
+
+  .toolbarButton span {
+    display: none;
+  }
+
   .toolbarHint {
     display: none;
   }

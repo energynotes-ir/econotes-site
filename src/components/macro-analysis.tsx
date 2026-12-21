@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import PairAnalysis from "./pair-analysis";
 import ScenarioDesk from "./scenario-desk";
 import { formatNumber, groups, periodPoints, riskIds, type Series } from "@/lib/data";
-import { relationshipSeries } from "@/lib/analytics";
+import { defaultChangeTransform, relationshipSeries, type ChangeTransform } from "@/lib/analytics";
 import { useEvents } from "@/lib/use-events";
 import ResearchCases from "./research-cases";
-import type { ResearchCaseId } from "@/lib/app-route";
+import type { AnalysisContext, ResearchCaseId } from "@/lib/app-route";
 
 export type MacroAnalysisSubview = "cases" | "relationships" | "scenario";
 
@@ -32,33 +32,45 @@ export default function MacroAnalysis({
   caseId,
   range,
   snapshotAt,
+  snapshotId,
   onOpenCase,
   onRangeChange,
   onOpenSeries,
   onToolChange,
+  analysisContext,
+  onContextChange,
 }: {
   series: Series[];
   initialSubview?: MacroAnalysisSubview;
   caseId?: ResearchCaseId;
-  range: 3 | 12 | null | undefined;
+  range: 1 | 3 | 12 | null | undefined;
   snapshotAt: string | null;
+  snapshotId: string | null;
   onOpenCase: (id?: ResearchCaseId) => void;
-  onRangeChange: (range: 3 | 12 | null) => void;
+  onRangeChange: (range: 1 | 3 | 12 | null) => void;
   onOpenSeries: (id: string) => void;
   onToolChange: (subview: MacroAnalysisSubview) => void;
+  analysisContext?: AnalysisContext;
+  onContextChange?: (context: AnalysisContext) => void;
 }) {
-  const [subview, setSubview] = useState(initialSubview);
-  const [months, setMonths] = useState<number | null>(12);
-  const [windowSize, setWindowSize] = useState(60);
-  const [displayMode, setDisplayMode] = useState<"synchronized" | "native">("synchronized");
-  const [regimeDriverId, setRegimeDriverId] = useState("usd-free");
-  const [analysisPrimaryId, setAnalysisPrimaryId] = useState("tedpix");
-  const [analysisComparisonId, setAnalysisComparisonId] = useState("usd-free");
-  const [pairLeftId, setPairLeftId] = useState("usd-free");
-  const [pairRightId, setPairRightId] = useState("tedpix");
-  const [scenarioMode, setScenarioMode] = useState<"one-period" | "persistent">("one-period");
-  const [scenarioPeriods, setScenarioPeriods] = useState(6);
-  const [shock, setShock] = useState(5);
+  const subview = initialSubview;
+  const [months, setMonths] = useState<number | null>(analysisContext?.months === undefined ? 12 : analysisContext.months);
+  const [windowSize, setWindowSize] = useState<number>(analysisContext?.windowSize ?? 60);
+  const [displayMode, setDisplayMode] = useState<"synchronized" | "native">(analysisContext?.displayMode ?? "synchronized");
+  const [regimeDriverId, setRegimeDriverId] = useState(analysisContext?.regimeDriverId ?? "usd-free");
+  const [analysisPrimaryId, setAnalysisPrimaryId] = useState(analysisContext?.leftId ?? "tedpix");
+  const [analysisComparisonId, setAnalysisComparisonId] = useState(analysisContext?.rightId ?? "usd-free");
+  const [pairLeftId, setPairLeftId] = useState(analysisContext?.leftId ?? "usd-free");
+  const [pairRightId, setPairRightId] = useState(analysisContext?.rightId ?? "tedpix");
+  const [transformOverrides, setTransformOverrides] = useState<Record<string, ChangeTransform>>(() => {
+    const initial: Record<string, ChangeTransform> = {};
+    if (analysisContext?.leftId && analysisContext.leftTransform) initial[analysisContext.leftId] = analysisContext.leftTransform;
+    if (analysisContext?.rightId && analysisContext.rightTransform) initial[analysisContext.rightId] = analysisContext.rightTransform;
+    return initial;
+  });
+  const [scenarioMode, setScenarioMode] = useState<"one-period" | "persistent">(analysisContext?.scenarioMode ?? "one-period");
+  const [scenarioPeriods, setScenarioPeriods] = useState(analysisContext?.scenarioPeriods ?? 6);
+  const [shock, setShock] = useState(analysisContext?.shock ?? 5);
   const { events, error: eventsError } = useEvents();
   const windows = subview === "relationships" ? [12, 30, 60, 120] : [30, 60, 120];
 
@@ -82,6 +94,9 @@ export default function MacroAnalysis({
   const leftOptions = subview === "relationships" ? relationshipOptions : marketOptions;
   const currentLeftId = subview === "relationships" ? pairLeft?.id : scenarioTarget?.id;
   const currentRightId = subview === "relationships" ? pairRight?.id : scenarioDriver?.id;
+  const pairLeftTransform = pairLeft ? transformOverrides[pairLeft.id] ?? defaultChangeTransform(pairLeft.unit) : undefined;
+  const pairRightTransform = pairRight ? transformOverrides[pairRight.id] ?? defaultChangeTransform(pairRight.unit) : undefined;
+  const resolvedRegimeDriverId = market(regimeDriverId)?.id;
   const leftLabel = subview === "scenario" ? "شاخص هدف" : "سری اول";
   const rightLabel = subview === "scenario" ? "متغیر محرک" : "سری دوم";
   const updateLeft = (value: string) => {
@@ -102,12 +117,32 @@ export default function MacroAnalysis({
       if (riskIds.includes(pairRightId)) setPairRightId(value);
     }
   };
+  const updateTransform = (seriesId: string, value: ChangeTransform) => {
+    setTransformOverrides((current) => ({ ...current, [seriesId]: value }));
+  };
+
+  useEffect(() => {
+    if (!onContextChange) return;
+    onContextChange({
+      months: months as AnalysisContext["months"],
+      windowSize: windowSize as AnalysisContext["windowSize"],
+      displayMode,
+      leftId: currentLeftId,
+      rightId: currentRightId,
+      leftTransform: subview === "relationships" ? pairLeftTransform : undefined,
+      rightTransform: subview === "relationships" ? pairRightTransform : undefined,
+      regimeDriverId: resolvedRegimeDriverId,
+      scenarioMode,
+      scenarioPeriods,
+      shock,
+    });
+  }, [currentLeftId, currentRightId, displayMode, months, onContextChange, pairLeftTransform, pairRightTransform, resolvedRegimeDriverId, scenarioMode, scenarioPeriods, shock, subview, windowSize]);
 
   return (
     <section className="macro-analysis" aria-label="تحلیل کلان">
       <nav className="macro-analysis-tabs" aria-label="بخش‌های تحلیل کلان">
         {subviews.map(({ id, label }) => (
-          <button key={id} type="button" aria-pressed={subview === id} className={subview === id ? "selected" : ""} onClick={() => { setSubview(id); onToolChange(id); if (id !== "relationships" && windowSize === 12) setWindowSize(30); }}>
+          <button key={id} type="button" aria-pressed={subview === id} className={subview === id ? "selected" : ""} onClick={() => { onToolChange(id); if (id !== "relationships" && windowSize === 12) setWindowSize(30); }}>
             {label}
           </button>
         ))}
@@ -124,6 +159,7 @@ export default function MacroAnalysis({
       {subview === "cases" && <ResearchCases
         series={series}
         snapshotAt={snapshotAt}
+        snapshotId={snapshotId}
         caseId={caseId}
         range={range}
         onOpenCase={onOpenCase}
@@ -135,8 +171,8 @@ export default function MacroAnalysis({
         <div className="macro-control-period">
           <span className="macro-control-label">بازهٔ زمانی</span>
           <div className="period-tabs" aria-label="دورهٔ تحلیل">
-            {([3, 12, null] as const).map((value) => (
-              <button key={String(value)} type="button" className={months === value ? "selected" : ""} onClick={() => setMonths(value)}>
+            {([1, 3, 12, null] as const).map((value) => (
+              <button key={String(value)} type="button" aria-pressed={months === value} className={months === value ? "selected" : ""} onClick={() => setMonths(value)}>
                 {value === null ? "کل تاریخچه" : `${formatNumber(value)} ماه`}
               </button>
             ))}
@@ -144,15 +180,15 @@ export default function MacroAnalysis({
         </div>
         <div><label htmlFor="macro-primary">{leftLabel}</label><div className="select-wrap"><select id="macro-primary" value={currentLeftId ?? ""} onChange={(event) => updateLeft(event.target.value)}><GroupedSeriesOptions items={leftOptions} /></select></div></div>
         <div><label htmlFor="macro-secondary">{rightLabel}</label><div className="select-wrap"><select id="macro-secondary" value={currentRightId ?? ""} onChange={(event) => updateRight(event.target.value)}><GroupedSeriesOptions items={leftOptions.filter((item) => item.id !== currentLeftId)} /></select></div></div>
-        <div className="macro-window-control"><span className="macro-control-label">{subview === "relationships" ? "پنجرهٔ همبستگی" : "پنجرهٔ محاسبه"}</span><div className="period-tabs" aria-label="پنجرهٔ محاسبه">{windows.map((value) => <button key={value} type="button" className={windowSize === value ? "selected" : ""} onClick={() => setWindowSize(value)}>{formatNumber(value)}</button>)}</div></div>
+        <div className="macro-window-control"><span className="macro-control-label">{subview === "relationships" ? "پنجرهٔ همبستگی" : "پنجرهٔ محاسبه"}</span><div className="period-tabs" aria-label="پنجرهٔ محاسبه">{windows.map((value) => <button key={value} type="button" aria-pressed={windowSize === value} className={windowSize === value ? "selected" : ""} onClick={() => setWindowSize(value)}>{formatNumber(value)}</button>)}</div></div>
         {subview === "relationships" && (
           <>
             <div><label htmlFor="macro-regime-driver">شاخص سنجش نوسان</label><div className="select-wrap"><select id="macro-regime-driver" value={market(regimeDriverId)?.id ?? ""} onChange={(event) => setRegimeDriverId(event.target.value)}>{marketOptions.map((item) => <option key={item.id} value={item.id}>{item.shortTitle}</option>)}</select></div></div>
             <div className="macro-frequency-control">
               <span className="macro-control-label">تاریخ نمودار</span>
               <div className="period-tabs" aria-label="نمای تاریخ نمودار">
-                <button type="button" className={displayMode === "synchronized" ? "selected" : ""} onClick={() => setDisplayMode("synchronized")}>هم‌زمان</button>
-                <button type="button" className={displayMode === "native" ? "selected" : ""} onClick={() => setDisplayMode("native")}>تاریخ‌های اصلی</button>
+                <button type="button" aria-pressed={displayMode === "synchronized"} className={displayMode === "synchronized" ? "selected" : ""} onClick={() => setDisplayMode("synchronized")}>هم‌زمان</button>
+                <button type="button" aria-pressed={displayMode === "native"} className={displayMode === "native" ? "selected" : ""} onClick={() => setDisplayMode("native")}>تاریخ‌های اصلی</button>
               </div>
             </div>
           </>
@@ -169,6 +205,9 @@ export default function MacroAnalysis({
           windowSize={windowSize}
           onWindowChange={setWindowSize}
           displayMode={displayMode}
+          leftTransform={pairLeftTransform}
+          rightTransform={pairRightTransform}
+          onTransformChange={updateTransform}
           events={events}
           eventsError={eventsError}
           regimeDriverId={market(regimeDriverId)?.id ?? "usd-free"}

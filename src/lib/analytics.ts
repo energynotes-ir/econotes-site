@@ -450,6 +450,63 @@ export type EventAnnotation = {
 
 export type AlignedEventAnnotation = EventAnnotation & { chartDate: string };
 
+export type AnomalyAnnotation = {
+  id: string;
+  title: string;
+  date: string;
+  value: number;
+  score: number;
+  direction: "high" | "low";
+  method: "rolling-mad";
+};
+export type AlignedAnomalyAnnotation = AnomalyAnnotation & { chartDate: string };
+
+function median(values: number[]) {
+  const ordered = [...values].sort((a, b) => a - b);
+  if (!ordered.length) return NaN;
+  const middle = Math.floor(ordered.length / 2);
+  return ordered.length % 2 ? ordered[middle] : (ordered[middle - 1] + ordered[middle]) / 2;
+}
+
+/** Flags unusual transformed observations using a trailing median/MAD score. This is descriptive screening, not a causal or predictive signal. */
+export function rollingAnomalies(points: Point[], window = 30, threshold = 3): AnomalyAnnotation[] {
+  if (window < 5 || threshold <= 0) return [];
+  const ordered = points.filter((point) => Number.isFinite(point.value)).sort((a, b) => a.date.localeCompare(b.date));
+  const anomalies: AnomalyAnnotation[] = [];
+  for (let index = window; index < ordered.length; index += 1) {
+    const sample = ordered.slice(index - window, index).map((point) => point.value);
+    const center = median(sample);
+    const mad = median(sample.map((value) => Math.abs(value - center)));
+    const mean = sample.reduce((sum, value) => sum + value, 0) / sample.length;
+    const standardDeviation = Math.sqrt(sample.reduce((sum, value) => sum + (value - mean) ** 2, 0) / Math.max(1, sample.length - 1));
+    const scale = mad > 0 ? 1.4826 * mad : standardDeviation;
+    const delta = ordered[index].value - center;
+    const score = scale > 0 ? delta / scale : delta === 0 ? 0 : Math.sign(delta) * Infinity;
+    if (Math.abs(score) < threshold) continue;
+    anomalies.push({
+      id: `anomaly-${ordered[index].date}`,
+      title: `ناهنجاری آماری · امتیاز ${Number.isFinite(score) ? score.toFixed(1) : "∞"}`,
+      date: ordered[index].date,
+      value: ordered[index].value,
+      score,
+      direction: score >= 0 ? "high" : "low",
+      method: "rolling-mad",
+    });
+  }
+  return anomalies;
+}
+
+/** Places anomaly markers on the next observed x-axis date, using the event alignment rule. */
+export function alignAnomalyAnnotations(anomalies: AnomalyAnnotation[], dates: string[]): AlignedAnomalyAnnotation[] {
+  const axisDates = [...new Set(dates)].sort();
+  if (!axisDates.length) return [];
+  return anomalies.flatMap((anomaly) => {
+    if (anomaly.date < axisDates[0] || anomaly.date > axisDates.at(-1)!) return [];
+    const chartDate = axisDates.find((date) => date >= anomaly.date);
+    return chartDate ? [{ ...anomaly, chartDate }] : [];
+  }).sort((left, right) => left.chartDate.localeCompare(right.chartDate));
+}
+
 /** Places each published event on the next observed x-axis date, omitting out-of-range events. */
 export function alignEventAnnotations(events: EventAnnotation[], dates: string[]): AlignedEventAnnotation[] {
   const axisDates = [...new Set(dates)].sort();

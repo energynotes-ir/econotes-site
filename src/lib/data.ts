@@ -1,3 +1,5 @@
+import { subtractCalendarMonths } from "./date-range";
+
 export type Frequency = "daily" | "weekly" | "monthly" | "quarterly";
 export type Group = "markets" | "metals" | "currency" | "rates" | "money" | "prices";
 export type Point = {
@@ -81,9 +83,8 @@ export const formatDate = (date: string) => new Intl.DateTimeFormat("fa-IR-u-ca-
 export const frequencyLabel = (frequency: Frequency) => ({ daily: "روزانه", weekly: "هفتگی", monthly: "ماهانه", quarterly: "فصلی" })[frequency];
 export function periodPoints(points: Point[], months: number | null): Point[] {
   if (months === null || !points.length) return points;
-  const cutoff = new Date(`${points.at(-1)!.date}T00:00:00Z`);
-  cutoff.setUTCMonth(cutoff.getUTCMonth() - months);
-  return points.filter((point) => point.date >= cutoff.toISOString().slice(0, 10));
+  const cutoff = subtractCalendarMonths(points.at(-1)!.date, months);
+  return points.filter((point) => point.date >= cutoff);
 }
 function csvCell(value: string | number) {
   let text = String(value);
@@ -92,6 +93,15 @@ function csvCell(value: string | number) {
 }
 export function csvRows(rows: (string | number)[][]): string {
   return "\uFEFF" + rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+}
+export function seriesCsvRows(item: Series, points: Point[], selectedRange: string, snapshotId: string | null = null): (string | number)[][] {
+  return [
+    ["series_id", "title", "date", "value", "unit", "frequency", "source", "selected_range", "symbol", "source_date", "source_published_at", "retrieved_at", "source_record_id", "dataset_snapshot_id"],
+    ...points.map((point) => [
+      item.id, item.title, point.date, point.value, item.unit, frequencyLabel(item.frequency), item.source, selectedRange,
+      point.symbol ?? "", point.sourceDate ?? "", point.sourcePublishedAt ?? "", point.retrievedAt ?? "", point.sourceRecordId ?? "", snapshotId ?? "",
+    ]),
+  ];
 }
 export function downloadCsv(name: string, rows: (string | number)[][]) {
   const url = URL.createObjectURL(new Blob([csvRows(rows)], { type: "text/csv;charset=utf-8" }));

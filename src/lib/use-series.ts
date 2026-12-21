@@ -24,6 +24,7 @@ export function useSeries() {
   const [error, setError] = useState("");
   const [missing, setMissing] = useState<string[]>([]);
   const [snapshotAt, setSnapshotAt] = useState<string | null>(null);
+  const [snapshotId, setSnapshotId] = useState<string | null>(null);
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
   const [version, setVersion] = useState(0);
   const refresh = useCallback(() => {
@@ -36,7 +37,7 @@ export function useSeries() {
       try {
         const response = await fetch(apiUrl("dashboard-data?limit=20000"), { signal: controller.signal });
         if (!response.ok) throw new Error("catalog");
-        const { items, static_snapshot_at } = await response.json() as { items: Bundle[]; static_snapshot_at?: string };
+        const { items, static_snapshot_at, static_snapshot_id } = await response.json() as { items: Bundle[]; static_snapshot_at?: string; static_snapshot_id?: string };
         if (controller.signal.aborted) return;
         const available = items.flatMap(({ series: meta, points: rawPoints }, index) => {
           const points = rawPoints.filter((p) => Number.isFinite(p.value)).map((point) => ({
@@ -63,6 +64,7 @@ export function useSeries() {
         });
         setSeries(available);
         setSnapshotAt(static_snapshot_at ?? null);
+        setSnapshotId(static_snapshot_id && /^sha256:[a-f0-9]{64}$/.test(static_snapshot_id) ? static_snapshot_id : null);
         setMissing(missingPilotSeries(available));
         setError("");
       } catch {
@@ -78,5 +80,5 @@ export function useSeries() {
     const interval = staticDataMode ? undefined : setInterval(refresh, 300_000);
     return () => { controller.abort(); if (interval) clearInterval(interval); };
   }, [version, refresh]);
-  return { series, loading, error, missing, refresh, snapshotAt, checkedAt };
+  return { series, loading, error, missing, refresh, snapshotAt, snapshotId, checkedAt };
 }

@@ -9,7 +9,9 @@
 **Project:** EcoNotes
 **Generated:** 2026-10-21 18:50:09
 **Category:** Analytics Dashboard
-**Design Dials:** Variance 3/10 (Centered / Minimal) | Motion 2/10 (Subtle) | Density 7/10 (Standard)
+**Design Dials:** Variance 7/10 (Balanced / Modern) | Motion 5/10 (Standard) | Density 8/10 (Dense / Dashboard)
+
+**Rework authority:** The execution sequence and acceptance checklist live in [`docs/REWORK_BLUEPRINT.md`](../../docs/REWORK_BLUEPRINT.md). This file remains the source of truth for visual tokens and component rules; the editable runtime palette is [`src/app/palette.css`](../../src/app/palette.css).
 
 ---
 
@@ -17,32 +19,31 @@
 
 ### Color Palette
 
+The current reference image is the palette supplied on 21 December 2026. Its four sampled swatches are cream `#EFE8DD`, teal `#76ABAE`, charcoal `#303841`, and orange `#FF5722`. Supporting colors are derived for surfaces and readable text.
+
 | Role | Hex | CSS Variable |
 |------|-----|--------------|
-| Primary | `#1E40AF` | `--color-primary` |
-| On Primary | `#FFFFFF` | `--color-on-primary` |
-| Secondary | `#3B82F6` | `--color-secondary` |
-| On Secondary | `#000000` | `--color-on-secondary` |
-| Accent / event | `#B45309` | `--color-accent` |
-| On Accent / event | `#FFFFFF` | `--color-on-accent` |
-| Background | `#F4F7FB` | `--color-background` |
-| Foreground | `#172B4D` | `--color-foreground` |
-| Card | `#FFFFFF` | `--color-card` |
-| Card Foreground | `#172B4D` | `--color-card-foreground` |
-| Muted | `#F1F5F9` | `--color-muted` |
-| Muted Foreground | `#52657A` | `--color-muted-foreground` |
-| Border | `#D8E1EC` | `--color-border` |
-| Destructive | `#B42318` | `--color-destructive` |
-| On Destructive | `#FFFFFF` | `--color-on-destructive` |
-| Ring | `#1E40AF` | `--color-ring` |
+| Reference charcoal / text | `#303841` | `--text` |
+| Reference orange / warning signal | `#FF5722` | `--danger` |
+| Reference cream / canvas | `#EFE8DD` | `--bg` |
+| Reference teal / primary series | `#76ABAE` | `--mint` |
+| Sidebar / chrome | `#D2E1DF` | `--side` |
+| Panel | `#F8F4EE` | `--panel` |
+| Raised panel | `#FFFCF7` | `--panel-2` |
+| Border | `#C1CDCA` | `--line` |
+| Muted text | `#56636A` | `--muted` |
+| Comparison series | `#4D777B` | `--cyan` |
+| Secondary series | `#806A70` | `--violet` |
+| Plot canvas | `#F8F4EE` | `--plot-bg` |
 
-**Color Notes:** Blue data + amber highlights [Accent adjusted from #F59E0B]
+**Color Notes:** Use teal for data context and the reference orange more visibly for primary actions, active navigation, and selected controls. Use dark ink on orange and darker derived ink for small text. Preserve labels and line styles so meaning never depends on color alone.
 
 ### Typography
 
-- **Primary font:** Vazirmatn, already self-hosted in the project for Persian content.
-- **Numerals:** tabular numerals for aligned financial values; keep source symbols and ISO dates legible in chart tooltips.
-- **Mood:** analytical, restrained, precise, Persian-first.
+- **Display font:** Rooyin, self-hosted from its SIL Open Font License release for headings, navigation and branded controls. Its rounded Persian forms add personality without changing the paper palette.
+- **Body font:** Vazirmatn, already self-hosted in the project for long-form Persian content, labels and dense explanatory text.
+- **Numerals:** Vazirmatn with tabular numerals for aligned financial values; keep source symbols and ISO dates legible in chart tooltips.
+- **Mood:** analytical, warm, precise, Persian-first, with a lively display layer.
 
 ### Spacing Variables
 
@@ -76,29 +77,30 @@
 ```css
 /* Primary Button */
 .btn-primary {
-  background: #1E40AF;
-  color: white;
+  background: var(--mint);
+  color: var(--on-mint);
   padding: 12px 24px;
+  border: 1px solid color-mix(in srgb, var(--mint) 65%, var(--line));
   border-radius: 8px;
   font-weight: 600;
-  transition: all 200ms ease;
+  transition: background 200ms ease, border-color 200ms ease, transform 200ms ease;
   cursor: pointer;
 }
 
 .btn-primary:hover {
-  background: #1D4ED8;
+  background: color-mix(in srgb, var(--mint) 82%, var(--text));
   transform: translateY(-1px);
 }
 
 /* Secondary Button */
 .btn-secondary {
   background: transparent;
-  color: #1E40AF;
-  border: 2px solid #1E40AF;
+  color: var(--text);
+  border: 1px solid var(--line);
   padding: 12px 24px;
   border-radius: 8px;
   font-weight: 600;
-  transition: all 200ms ease;
+  transition: background 200ms ease, border-color 200ms ease, color 200ms ease;
   cursor: pointer;
 }
 ```
@@ -107,18 +109,18 @@
 
 ```css
 .card {
-  background: #FFFFFF;
-  border: 1px solid #D8E1EC;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 10px;
   padding: 24px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.035);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--palette-charcoal) 8%, transparent);
   transition: border-color 160ms ease, box-shadow 160ms ease;
   cursor: pointer;
 }
 
 .card:hover {
-  border-color: #93B4EA;
-  box-shadow: 0 6px 18px rgba(30, 64, 175, 0.08);
+  border-color: color-mix(in srgb, var(--mint) 55%, var(--line));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--mint) 12%, transparent);
 }
 ```
 
@@ -127,18 +129,18 @@
 ```css
 .input {
   padding: 12px 16px;
-  border: 1px solid #CBD5E1;
+  border: 1px solid var(--line);
   border-radius: 8px;
   font-size: 16px;
-  color: #172B4D;
-  background: #FFFFFF;
+  color: var(--text);
+  background: var(--panel-2);
   transition: border-color 200ms ease;
 }
 
 .input:focus {
-  border-color: #1E40AF;
+  border-color: var(--mint);
   outline: none;
-  box-shadow: 0 0 0 3px #1E40AF20;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mint) 20%, transparent);
 }
 ```
 
@@ -151,7 +153,9 @@
 }
 
 .modal {
-  background: white;
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
   border-radius: 16px;
   padding: 32px;
   box-shadow: var(--shadow-xl);
@@ -222,3 +226,14 @@ Before delivering any UI code, verify:
 - [ ] Responsive: 375px, 768px, 1024px, 1440px
 - [ ] No content hidden behind fixed navbars
 - [ ] No horizontal scroll on mobile
+
+## Active visual direction (2026-12-20)
+
+The product follows the four-color palette sampled from the current reference image:
+
+- `#303841` charcoal anchors the visual character.
+- `#FF5722` orange carries negative movement and risk signals.
+- `#EFE8DD` cream gives the workspace its paper canvas.
+- `#76ABAE` teal is the primary brand and analytical signal.
+
+The interface derives light surfaces and readable inks from those colors. The logo uses a rising market line with a teal signal dot.

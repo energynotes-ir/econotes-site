@@ -10,3 +10,10 @@ export function apiUrl(path: string): string {
   }
   return `${apiBase}/${endpoint}`;
 }
+
+export function snapshotArchiveUrl(snapshotId: string | null, base = staticDataBase): string | null {
+  if (!snapshotId || !/^sha256:[a-f0-9]{64}$/.test(snapshotId)) return null;
+  const normalizedBase = base.replace(/\/$/, "");
+  if (!normalizedBase.endsWith("/api/v1")) return null;
+  return `${normalizedBase.slice(0, -"/api/v1".length)}/snapshots/${snapshotId.slice(7)}.json`;
+}

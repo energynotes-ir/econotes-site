@@ -4,16 +4,18 @@ import { useState } from "react";
 import { ArrowLeft, ArrowRight, Clipboard, Download, FileJson, Table2 } from "lucide-react";
 import Chart from "./chart";
 import { appHash, type ResearchCaseId } from "@/lib/app-route";
-import { laggedCorrelationProfile, rollingVolatilityRegimes, splitCorrelationBySubperiod, conditionalCorrelationByVolatilityRegime } from "@/lib/analytics";
 import { downloadCsv, formatDate, formatNumber, type Series } from "@/lib/data";
 import { quarterlyCpiCase, sharedSessionCase, type CaseResult } from "@/lib/research-cases";
 import { researchCaseCsvRows, researchCaseManifest } from "@/lib/research-case-exports";
+import { dailyCaseDiagnostics } from "@/lib/research-case-diagnostics";
 import { chartColors } from "@/lib/theme";
+import { snapshotArchiveUrl, staticDataMode } from "@/lib/api";
 
-type Range = 3 | 12 | null;
+type Range = 1 | 3 | 12 | null;
 type Props = {
   series: Series[];
   snapshotAt: string | null;
+  snapshotId: string | null;
   caseId?: ResearchCaseId;
   range: Range | undefined;
   onOpenCase: (id?: ResearchCaseId) => void;
@@ -128,7 +130,7 @@ function sourceCoverage(item: Series, selectedDates: Set<string>) {
   return { published, total: sample.length };
 }
 
-export default function ResearchCases({ series, snapshotAt, caseId, range, onOpenCase, onRangeChange, onOpenSeries }: Props) {
+export default function ResearchCases({ series, snapshotAt, snapshotId, caseId, range, onOpenCase, onRangeChange, onOpenSeries }: Props) {
   const [copied, setCopied] = useState(false);
   const definition = definitions.find((item) => item.id === caseId);
   if (!definition) {
@@ -163,14 +165,15 @@ export default function ResearchCases({ series, snapshotAt, caseId, range, onOpe
   const dates = pairedLeft.map((point) => point.date);
   const rolling = result.rolling;
   const url = appHash({ view: "analysis", caseId: definition.id, range: selectedRange });
-  const lag = isQuarterly ? [] : laggedCorrelationProfile(result.paired, 4, 10);
-  const halves = isQuarterly ? [] : splitCorrelationBySubperiod(result.paired, 30);
-  const dailyRegimes = isQuarterly ? [] : rollingVolatilityRegimes(left.points.filter((point) => point.date <= (result.lastDate ?? "")), 30, 60, 1.5);
-  const regimes = isQuarterly ? [] : conditionalCorrelationByVolatilityRegime(result.paired, dailyRegimes, 7);
+  const diagnostics = isQuarterly ? null : dailyCaseDiagnostics(result, left.points);
+  const lag = diagnostics?.lag ?? [];
+  const halves = diagnostics?.halves ?? [];
+  const regimes = diagnostics?.regimes ?? [];
   const csvRows = researchCaseCsvRows(definition.id, result, left, right);
+  const archiveUrl = staticDataMode ? snapshotArchiveUrl(snapshotId) : null;
   const downloadManifest = () => downloadJson(
     `${definition.id}-manifest`,
-    researchCaseManifest(definition.id, result, left, right, selectedRange, snapshotAt),
+    researchCaseManifest(definition.id, result, left, right, selectedRange, snapshotAt, snapshotId, archiveUrl ? new URL(archiveUrl, window.location.href).toString() : null),
   );
   const copyLink = async () => {
     try {
@@ -207,11 +210,11 @@ export default function ResearchCases({ series, snapshotAt, caseId, range, onOpe
     </div>
 
     <div className="panel research-controls">
-      <div><strong>بازهٔ داده</strong><span>بازه بر اساس آخرین مشاهدهٔ مشترک بسته می‌شود.</span></div>
+      <div><strong>بازهٔ داده</strong><span>بازه از آخرین مشاهدهٔ مشترک محاسبه می‌شود؛ اگر روز متناظر وجود نداشته باشد، آخرین روز ماه مبناست.</span></div>
       <div className="period-tabs" role="group" aria-label="بازهٔ دادهٔ پرونده">
-        {([3, 12, null] as const).map((value) => <button key={String(value)} type="button" aria-pressed={selectedRange === value} className={selectedRange === value ? "selected" : ""} onClick={() => onRangeChange(value)}>{value === null ? "کل دوره" : `${formatNumber(value)} ماه`}</button>)}
+        {([1, 3, 12, null] as const).map((value) => <button key={String(value)} type="button" aria-pressed={selectedRange === value} className={selectedRange === value ? "selected" : ""} onClick={() => onRangeChange(value)}>{value === null ? "کل دوره" : `${formatNumber(value)} ماه`}</button>)}
       </div>
-      {snapshotAt && <small>نسخهٔ بستهٔ داده: {formatDate(snapshotAt.slice(0, 10))}</small>}
+      {snapshotAt && <small>زمان ساخت snapshot داده: {formatDate(snapshotAt.slice(0, 10))}</small>}
     </div>
 
     {isQuarterly ? <section className="panel research-figure" aria-label="نمودار رشد فصلی نقدینگی و CPI">
@@ -253,14 +256,14 @@ export default function ResearchCases({ series, snapshotAt, caseId, range, onOpe
       <div className="table-scroll"><table className="risk-table"><caption className="visually-hidden">همبستگی با وقفه و شمار نمونه</caption><thead><tr><th>وقفهٔ دلار</th><th>همبستگی با تغییر شاخص کل</th><th>زوج‌های معتبر</th></tr></thead><tbody>{lag.map((row) => <tr key={row.lag}><th scope="row">{row.lag === 0 ? "هم‌زمان" : `${formatNumber(row.lag)} مشاهدهٔ مشترک پیش‌تر`}</th><td>{row.count < 10 ? "کمتر از ۱۰ زوج" : row.value === null ? "قابل‌محاسبه نیست" : formatNumber(row.value, 3)}</td><td>{formatNumber(row.count)}</td></tr>)}</tbody></table></div>
       <div className="table-scroll"><table className="risk-table"><caption className="visually-hidden">مقایسهٔ همبستگی دو نیمهٔ زمانی</caption><thead><tr><th>نیمه</th><th>از</th><th>تا</th><th>زوج‌ها</th><th>همبستگی هم‌زمان</th></tr></thead><tbody>{halves.map((row) => <tr key={row.period}><th scope="row">{row.period === "first" ? "نیمهٔ اول" : "نیمهٔ دوم"}</th><td>{row.startDate ? formatDate(row.startDate) : "—"}</td><td>{row.endDate ? formatDate(row.endDate) : "—"}</td><td>{formatNumber(row.count)}</td><td>{row.count < 30 ? "کمتر از ۳۰ زوج" : row.correlation === null ? "قابل‌محاسبه نیست" : formatNumber(row.correlation, 3)}</td></tr>)}</tbody></table></div>
       <div className="table-scroll"><table className="risk-table"><caption className="visually-hidden">همبستگی بر پایهٔ رژیم نوسان دلار</caption><thead><tr><th>رژیم نوسان دلار</th><th>زوج‌ها</th><th>همبستگی هم‌زمان</th></tr></thead><tbody>{regimes.map((row) => <tr key={row.state}><th scope="row">{row.state === "high" ? "نوسان بالا" : "نوسان معمولی"}</th><td>{formatNumber(row.count)}</td><td>{row.count < 30 ? "کمتر از ۳۰ زوج" : row.correlation === null ? "قابل‌محاسبه نیست" : formatNumber(row.correlation, 3)}</td></tr>)}</tbody></table></div>
-      <p>رژیم نوسان فقط وقتی برچسب می‌خورد که آستانه از تاریخچهٔ پیشین ساخته شده باشد؛ برچسب قدیمی‌تر از ۷ روز برای تاریخ تغییر به‌کار نمی‌رود.</p>
+      <p>رژیم نوسان فقط وقتی برچسب می‌خورد که آستانه از تاریخچهٔ پیشین ساخته شده باشد؛ برچسب قدیمی‌تر از ۷ روز برای تاریخ تغییر به‌کار نمی‌رود. تاریخچهٔ موردنیاز و تنظیمات این محاسبه در شناسنامهٔ JSON آمده است.</p>
     </details>}
 
     <section className="panel research-method-panel">
-      <div className="panel-header"><div><span className="panel-kicker">روش و منبع</span><h2>تعریف خروجی و محدودیت‌ها</h2></div><span className="badge badge-accent">نسخهٔ روش ۱.۰.۰</span></div>
+      <div className="panel-header"><div><span className="panel-kicker">روش و منبع</span><h2>تعریف خروجی و محدودیت‌ها</h2></div><span className="badge badge-accent">نسخهٔ روش ۱.۰.۱</span></div>
       <p>{definition.method}</p>
       <div className="research-source-list"><SourceLink item={left} onClick={onOpenSeries} /><SourceLink item={right} onClick={onOpenSeries} /></div>
-      <div className="research-provenance"><span>انتشار منبع در نمونه: {left.shortTitle}، {formatNumber(sourceLeft.published)} از {formatNumber(sourceLeft.total)} · {right.shortTitle}، {formatNumber(sourceRight.published)} از {formatNumber(sourceRight.total)}</span><span>بسته: {snapshotAt ?? "نامعلوم"} · بازهٔ محاسبه: {result.firstDate ?? "—"} تا {result.lastDate ?? "—"}</span></div>
+      <div className="research-provenance"><span>انتشار منبع در نمونه: {left.shortTitle}، {formatNumber(sourceLeft.published)} از {formatNumber(sourceLeft.total)} · {right.shortTitle}، {formatNumber(sourceRight.published)} از {formatNumber(sourceRight.total)}</span><span>زمان ساخت snapshot: {snapshotAt ?? "نامعلوم"} · بازهٔ محاسبه: {result.firstDate ?? "—"} تا {result.lastDate ?? "—"}</span>{snapshotId && <span>شناسهٔ محتوای داده: <code dir="ltr">{snapshotId}</code></span>}{archiveUrl && <span><a href={archiveUrl} target="_blank" rel="noopener noreferrer">دریافت snapshot آرشیوشده</a> · در دسترس بودن به انتشار آرشیو بستگی دارد.</span>}</div>
       <ul className="research-limitations">{definition.limitations.map((item) => <li key={item}>{item}</li>)}</ul>
     </section>
 

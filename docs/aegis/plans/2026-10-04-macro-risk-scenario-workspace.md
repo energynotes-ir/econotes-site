@@ -23,7 +23,7 @@ Next.js 16.3.7, React 19, TypeScript 5.9, ECharts 6, FastAPI, SQLite, Python res
 - AGENTS.md — mandatory Next.js documentation check before application code changes.
 - README.md — current series definitions, local workflow, and deployment boundary.
 - docs/aegis/plans/2026-09-30-daily-market-and-inflation.md, Follow-up design section — user-approved behavior and scientific boundaries.
-- ml_pipeline/PIPELINE.md — mandatory forecasting stages and gates; Gate A has not been approved.
+- ml_pipeline/PIPELINE.md — mandatory forecasting stages and gates; Gate A was approved on 2026-10-21 and Steps 4–8 are complete.
 - docs/aegis/baseline/2026-10-04-initial-baseline.md — repository state and compatibility evidence for this plan.
 - Existing test baseline: npm run typecheck passes; node --experimental-strip-types --test src/lib/analytics.test.mts passes all 3 tests.
 
@@ -48,8 +48,8 @@ Next.js 16.3.7, React 19, TypeScript 5.9, ECharts 6, FastAPI, SQLite, Python res
 - Approved source: user-approved design in the parent plan and the user's confirmation on 2026-10-04.
 - Scope and scenarios: Iran macro variables and the TEDPIX / equal-weight broad-market indices; short and medium horizons; side-by-side/stacked risk comparisons; compact sample correlation; regime and event context.
 - Acceptance evidence: synchronized charts, correct units and native frequencies, documented measures, event provenance, separate descriptive/scenario/forecast language, chronological evaluation, and static compatibility.
-- Open blocker: the exact forecast target, horizon set, allowed inputs, information cutoff, baselines, metrics, and minimum test coverage are intentionally pending ML Gate A after EDA.
-- Decision: ready for implementation of the approved descriptive workspace; forecast fitting remains gated.
+- Open blocker: no model passed the predeclared stable-edge rule, so a site forecast artifact is ineligible. Any new model protocol or deployment needs a separate request and approval.
+- Decision: descriptive workspace implementation and the approved first forecasting evaluation are complete; no forecast model is eligible for publication.
 
 ## TDD Route
 
@@ -86,6 +86,8 @@ This work crosses dashboard navigation, shared chart interactions, analytics, AP
 
 ### Task 1 — Profile the data and produce the prediction contract
 
+Status: complete; Gate A approved on 2026-10-21. Steps 4–8 are tracked in `ml_pipeline/PIPELINE.md`.
+
 Files: ml_pipeline/PIPELINE.md; ml_pipeline/guard.py; ml_pipeline/LICENSE-APACHE-2.0; ml_pipeline/THIRD_PARTY_NOTICES.md; ml_pipeline/requirements.txt; ml_pipeline/01_eda.py; ml_pipeline/data_profile.json; ml_pipeline/data_profile_source_panel.json; ml_pipeline/horizon_sample_inventory.csv; ml_pipeline/figures/; ml_pipeline/PREDICTION_CONTRACT.md.
 
 Inspect the raw public snapshot and source metadata for duplicates, gaps, date conventions, native frequencies, stale values, revisions, and release timing. Produce saved EDA figures and a compact table of usable samples by target and candidate horizon. Compare daily TEDPIX and equal-weight construction and examine daily FX, gold, ETS where coverage permits, OMO, yields, monthly CPI, liquidity, and base money. Keep daily and low-frequency samples separate.
@@ -94,7 +96,7 @@ The EDA workbench is a reproducible marimo notebook/script; keep research-only d
 
 Before any model fitting or tuning, present the completed prediction contract to the user and receive explicit Gate A approval. The contract must name target, transformations, allowed inputs, horizons, information cutoff, chronological split design, primary and secondary metrics, naive baselines, minimum evaluation coverage, vintage policy, and eligibility rule. If EDA shows insufficient samples, revise the contract toward descriptive relationships and state that prediction is deferred.
 
-Retain Gate A as not approved in PIPELINE.md until the user approves the exact contract. No training, tuning, final test, forecast artifact, or model-related UI claim is allowed before that approval.
+Record the exact Gate A approval in `PIPELINE.md`. The approval permits Steps 4–8 only; baseline fitting, model training, tuning, final-test access, forecast artifacts, and model-related UI claims remain gated.
 
 Verification: run the marimo data profile without fitting; confirm saved figures and contract tables are reproducible from the checked-in snapshot; record all data exclusions and counts in PIPELINE.md.
 
@@ -120,23 +122,27 @@ Verification: add any necessary focused component-level checks using the existin
 
 ### Task 4 — Add dynamic relationships, regime context, and event annotations
 
+Status: complete for descriptive relationships and event annotations. Any fitted relationship model remains under the forecast pipeline's Gate B/C controls.
+
 Files: src/lib/analytics.ts; src/lib/analytics.test.mts; src/components/chart.tsx; src/components/macro-analysis.tsx; src/components/pair-analysis.tsx; api/app/main.py; scripts/export_static_data.py; scripts/dev.py if needed; api/tests/test_public_api.py; api/tests/test_static_export.py.
 
-Add transparent rolling correlation comparisons and a conditional relationship view for a regime definition selected after Task 1. Any regime must show its input, threshold/window, update rule, per-regime observation count, and sensitivity to reasonable alternative thresholds. Do not label a regime causal or infer crisis labels from the market series itself. Rolling beta, local projections, or other fitted relationship models are deferred until Gate A approves their target, horizon, and information timing; correlation and regime summaries must not be used to disguise an unapproved model fit.
+Add transparent rolling correlation comparisons and a conditional relationship view for a regime definition selected after Task 1. Any regime must show its input, threshold/window, update rule, per-regime observation count, and sensitivity to reasonable alternative thresholds. Do not label a regime causal or infer crisis labels from the market series itself. Rolling beta, local projections, or other fitted relationship models remain under the forecast pipeline's target, horizon, information-timing, and Gate B/C approvals; correlation and regime summaries must not be used to disguise an unapproved model fit.
 
 Use only published rows from the existing events table. Export them as an additive static resource matching the current /api/v1/events response, load through the current apiUrl abstraction, and pass dated annotations into ECharts. Event tooltip/legend details must retain date, title, category, and source when available. Empty event lists are a normal state; do not create unverified event dates.
 
 Verification: add unit tests for regime windows and event-date alignment; assert the live API contract and static events artifact agree; run python3 -m pytest api/tests/test_public_api.py api/tests/test_static_export.py; run the analytics tests and typecheck.
 
-### Task 5 — Fit and evaluate forecasts only after Gate A
+### Task 5 — Fit and evaluate forecasts after Gate B; keep test access gated by Gate C
 
-Files: ml_pipeline/PIPELINE.md; ml_pipeline/PREDICTION_CONTRACT.md; ml_pipeline/train.py; ml_pipeline/evaluate.py; ml_pipeline/artifacts/; package.json; scripts/export_static_data.py; public/data/api/v1/analytics/ only as generated output.
+Status: Steps 1–14 complete after Gate A, Gate B, and Gate C approvals on 2026-10-21. Final-test evaluation was guarded and run once; no stable forecasting edge was established.
 
-Follow PIPELINE.md in order. Complete the data-quality, point-in-time leakage, and target-construction checks before preparing time splits. Before Gate B, present the completed preparation, the required model-rationale block, and saved figures; wait for the user's explicit approval before baseline fitting or model training. Use rolling-origin or expanding-window evaluation and compare against the baselines fixed in the approved contract. Tune only inside the development period. Do not use revised releases or future rows before the chosen forecast origin. Given the missing historical vintage archive, label any affected evaluation pseudo-out-of-sample and block real-time-performance claims.
+Files: ml_pipeline/PIPELINE.md; ml_pipeline/PREDICTION_CONTRACT.md; ml_pipeline/02_prep.py; ml_pipeline/03_model.py; ml_pipeline/prep.py; ml_pipeline/modeling.py; ml_pipeline/test_modeling.py; ml_pipeline/artifacts/.
+
+Follow PIPELINE.md in order. Preparation and training-only preprocessing are complete in `ml_pipeline/02_prep.py` and `ml_pipeline/artifacts/prep/`. Gate B approved only the stated zero/expanding-mean baselines and the narrow Ridge/gradient-boosting candidates. Five expanding purged folds selected one locked candidate per common-origin panel; validation was scored once after selection. Do not expand the search or alter the model based on validation. Given the missing historical vintage archive, label evaluation pseudo-out-of-sample and block real-time-performance claims.
 
 Export a versioned forecast artifact only when the declared metrics, uncertainty, test coverage, and baseline rule pass. Include model version, target, horizon, inputs, training/evaluation windows, number of origins, method, baseline and candidate metrics, data-vintage limitation, and eligibility state. If no candidate improves reliably, export an explicit unavailable/no-stable-edge state with descriptive fallback; do not force a winning model.
 
-Verification: replay the complete pipeline from the approved contract; confirm each evaluation origin uses only available inputs; compare every horizon to its baseline; verify the static artifact rejects missing provenance and never exposes training secrets. Present validation results and figures at Gate C and wait for explicit permission before error analysis or touching the frozen test set. Present the final report at Gate D. Deployment remains a separate user-requested action.
+Verification: preparation, modeling, and error-analysis workbenches pass `marimo check`/HTML export; 13 preparation/modeling/error-analysis/final-evaluation tests pass. Four approved model configurations per panel and all fold scores are logged. Final-test report, metrics, and paired block-bootstrap intervals are saved under `ml_pipeline/artifacts/modeling/step14_*`; the guard records exactly one test touch. Final-test MAE improved modestly at the point estimates, but all paired 95% intervals include zero and both selected candidates underperformed the zero baseline during development. The strict rule therefore found no stable edge, so no site forecast artifact is eligible. Present the report at Gate D. Deployment remains a separate user-requested action.
 
 ### Task 6 — Separate scenario response from forecast presentation and finish the workflow
 

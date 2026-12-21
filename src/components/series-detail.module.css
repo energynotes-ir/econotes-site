@@ -4,6 +4,11 @@
   gap: 14px;
 }
 
+.exportButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .chartStack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -47,7 +52,7 @@
 .analysisChart > p {
   margin: 0;
   padding-top: 10px;
-  border-top: 1px solid #304856;
+  border-top: 1px solid var(--line, #b9ab9e);
   color: var(--muted, #536c69);
   font-size: 10px;
   line-height: 1.8;
@@ -56,10 +61,17 @@
 .chartHint {
   margin-top: 4px;
   padding: 10px 2px 0;
-  border-top: 1px solid #304856;
+  border-top: 1px solid var(--line, #b9ab9e);
   color: var(--muted, #536c69);
   font-size: 10px;
   line-height: 1.8;
+}
+
+.chartMeta {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted, #8d817c);
+  font: 10px/1.7 Vazirmatn, sans-serif;
 }
 
 .metadataPanel {

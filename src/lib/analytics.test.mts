@@ -390,3 +390,18 @@ test("event annotations align to the next observed date and omit events outside 
   }]);
   assert.deepEqual(analytics.alignEventAnnotations([], []), []);
 });
+
+test("rolling anomalies use only the trailing sample and label the result as descriptive", () => {
+  const points = Array.from({ length: 12 }, (_, index) => ({
+    date: `2026-01-${String(index + 1).padStart(2, "0")}`,
+    value: index === 10 ? 12 : 1,
+  }));
+  const anomalies = analytics.rollingAnomalies(points, 5, 3);
+  assert.equal(anomalies.length, 1);
+  assert.equal(anomalies[0].date, "2026-01-11");
+  assert.equal(anomalies[0].direction, "high");
+  assert.equal(anomalies[0].method, "rolling-mad");
+  assert.match(anomalies[0].title, /ناهنجاری آماری/);
+  assert.deepEqual(analytics.rollingAnomalies(points.slice(0, 4), 5), []);
+  assert.equal(analytics.alignAnomalyAnnotations(anomalies, ["2026-01-10", "2026-01-12"])[0].chartDate, "2026-01-12");
+});

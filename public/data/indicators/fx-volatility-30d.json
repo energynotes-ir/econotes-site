@@ -1,0 +1,16 @@
+{
+  "id": "fx-volatility-30d",
+  "snapshot_at": "2026-11-21T11:54:10Z",
+  "last_observation": "2026-11-20",
+  "observations": 2499,
+  "valid_estimates": 2246,
+  "latest": {
+    "date": "2026-11-20",
+    "price_toman": 275053.0,
+    "return_pct": 1.2291053979345818,
+    "volatility_30d_pct": 1.4306310966305298,
+    "drawdown_pct": 0.0
+  },
+  "source_id": "wallex-usdt",
+  "method": "sample SD of 30 consecutive daily log returns × 100; not annualized"
+}

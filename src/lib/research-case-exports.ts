@@ -1,8 +1,9 @@
 import type { ResearchCaseId } from "./app-route";
 import type { Series } from "./data";
 import type { CaseResult } from "./research-cases";
+import { dailyCaseDiagnosticParameters, dailyCaseDiagnostics } from "./research-case-diagnostics";
 
-export type CaseRange = 3 | 12 | null;
+export type CaseRange = 1 | 3 | 12 | null;
 
 function exactSample(item: Series, result: CaseResult) {
   const byDate = new Map(item.points.map((point) => [point.date, point]));
@@ -57,8 +58,11 @@ export function researchCaseManifest(
   right: Series,
   range: CaseRange,
   snapshotAt: string | null,
+  snapshotId: string | null = null,
+  snapshotUrl: string | null = null,
 ) {
   const isQuarterly = caseId === "liquidity-cpi";
+  const diagnostics = isQuarterly ? null : dailyCaseDiagnostics(result, left.points);
   const series = [left, right].map((item) => {
     const sample = exactSample(item, result);
     return {
@@ -81,10 +85,13 @@ export function researchCaseManifest(
 
   return {
     case_id: caseId,
-    method_version: "1.0.0",
+    method_version: "1.0.1",
     dataset_snapshot_at: snapshotAt,
+    dataset_snapshot_id: snapshotId,
+    dataset_snapshot_url: snapshotUrl,
     parameters: {
       range_months: range,
+      range_rule: "subtract calendar months from the latest shared observation date, clamping to the last day of the target month; include both boundaries",
       start_date: result.firstDate,
       end_date: result.lastDate,
       transform: isQuarterly
@@ -103,6 +110,20 @@ export function researchCaseManifest(
         : result.rolling.map((point) => ({ date: point.date, value: Number.isFinite(point.value) ? point.value : null })),
     },
     series,
+    advanced_analysis: diagnostics ? {
+      parameters: dailyCaseDiagnosticParameters,
+      regime_input_series_id: left.id,
+      regime_input_history: diagnostics.input.map((point) => ({
+        date: point.date,
+        value: point.value,
+        source_record_id: point.sourceRecordId ?? null,
+        source_published_at: point.sourcePublishedAt ?? null,
+        retrieved_at: point.retrievedAt ?? null,
+      })),
+      lag_correlations: diagnostics.lag,
+      subperiod_correlations: diagnostics.halves,
+      regime_correlations: diagnostics.regimes,
+    } : null,
     evidence: "descriptive historical association; publication timing is incomplete and the bundle does not support point-in-time reconstruction",
     observations: result.observations,
   };
