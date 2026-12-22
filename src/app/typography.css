@@ -1,8 +1,16 @@
 @font-face {
   font-family: "Rooyin";
-  src: url("/fonts/rooyin-var.woff2") format("woff2");
+  src: url("/fonts/rooyin-regular.woff2") format("woff2");
   font-style: normal;
-  font-weight: 400 1000;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Rooyin";
+  src: url("/fonts/rooyin-bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
   font-display: swap;
 }
 
