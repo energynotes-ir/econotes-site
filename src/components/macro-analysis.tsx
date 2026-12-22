@@ -12,7 +12,7 @@ import type { AnalysisContext, ResearchCaseId } from "@/lib/app-route";
 export type MacroAnalysisSubview = "cases" | "relationships" | "scenario";
 
 const subviews: { id: MacroAnalysisSubview; label: string }[] = [
-  { id: "cases", label: "پرونده‌های پژوهشی" },
+  { id: "cases", label: "تحلیل‌های آماده" },
   { id: "relationships", label: "روابط" },
   { id: "scenario", label: "سناریو" },
 ];
@@ -152,7 +152,7 @@ export default function MacroAnalysis({
         <div>
           <div className="eyebrow"><span className="eyebrow-line" /> تحلیل کلان</div>
           <h1>ابزارهای تحلیل کلان</h1>
-          <p>ابزارهای عمومی برای کاوش تکمیلی؛ نتایج این بخش جای خروجی ثابت پرونده‌های پژوهشی را نمی‌گیرند.</p>
+          <p>{subview === "relationships" ? "دو شاخص را انتخاب کنید و رابطهٔ تغییرات آن‌ها را در گذشته بررسی کنید." : "با انتخاب شاخص‌ها و مقدار تغییر، حساسیت تاریخی آن‌ها را بررسی کنید."}</p>
         </div>
       </div>}
 

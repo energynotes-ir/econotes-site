@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" role="img" aria-labelledby="title desc">
   <title id="title">EcoNotes</title>
-  <desc id="desc">A rising market line with a sage signal dot</desc>
+  <desc id="desc">A rising market line with a gray signal dot</desc>
   <rect width="420" height="96" rx="20" fill="#EFE8DD" data-palette-fill="cream"/>
-  <rect x="4" y="4" width="412" height="88" rx="17" fill="none" stroke="#C1CDCA" data-palette-stroke="line" stroke-width="2"/>
+  <rect x="4" y="4" width="412" height="88" rx="17" fill="none" stroke="#C9C4BD" data-palette-stroke="line" stroke-width="2"/>
   <g transform="translate(15 15)">
-    <rect width="66" height="66" rx="16" fill="#F8F4EE" data-palette-fill="panel" stroke="#C1CDCA" data-palette-stroke="line"/>
+    <rect width="66" height="66" rx="16" fill="#F8F4EE" data-palette-fill="panel" stroke="#C9C4BD" data-palette-stroke="line"/>
     <path d="M13 44 25 31l10 9 14-17 11 7" fill="none" stroke="#303841" data-palette-stroke="charcoal" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M13 54h48" fill="none" stroke="#303841" data-palette-stroke="charcoal" stroke-width="2.5" stroke-linecap="round" opacity=".45"/>
-    <circle cx="49" cy="24" r="6" fill="#76ABAE" data-palette-fill="mint"/>
+    <circle cx="49" cy="24" r="6" fill="#666765" data-palette-fill="mint"/>
     <circle cx="49" cy="24" r="2.5" fill="#EFE8DD" data-palette-fill="cream"/>
   </g>
   <text x="105" y="59" fill="#303841" data-palette-fill="charcoal" font-family="Vazirmatn, Arial, sans-serif" font-size="36" font-weight="700">اکونوتس</text>
-  <text x="277" y="57" fill="#56636A" data-palette-fill="muted" font-family="Arial, sans-serif" font-size="13" letter-spacing="1.5">ECONOTES</text>
+  <text x="277" y="57" fill="#5D5E5D" data-palette-fill="muted" font-family="Arial, sans-serif" font-size="13" letter-spacing="1.5">ECONOTES</text>
 </svg>

@@ -1,5 +1,5 @@
-import Dashboard from "@/components/dashboard";
+import HomeExperience from "@/components/home-experience";
 
 export default function Home() {
-  return <Dashboard />;
+  return <HomeExperience />;
 }

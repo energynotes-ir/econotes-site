@@ -7,20 +7,20 @@
  */
 :root {
   --ec-color-cream: #EFE8DD;
-  --ec-color-blush: #D2E1DF;
+  --ec-color-blush: #E5E2DC;
   --ec-color-panel: #F8F4EE;
   --ec-color-panel-2: #FFFCF7;
-  --ec-color-line: #C1CDCA;
+  --ec-color-line: #C9C4BD;
   --ec-color-charcoal: #303841;
-  --ec-color-muted: #56636A;
-  --ec-color-faint: #657378;
-  --ec-color-mint: #76ABAE;
+  --ec-color-muted: #5D5E5D;
+  --ec-color-faint: #73716F;
+  --ec-color-mint: #666765;
   --ec-color-coral: #FF5722;
-  --ec-color-sage: #4D777B;
+  --ec-color-sage: #565D60;
   --ec-color-violet: #806A70;
   --ec-color-orange: #B84621;
-  --ec-color-grid: #D5DEDA;
-  --ec-color-accent-ink: #365F63;
+  --ec-color-grid: #DAD6D0;
+  --ec-color-accent-ink: #454A4C;
   --ec-color-danger-ink: #A3310D;
   --ec-color-on-orange: #1C2229;
 }

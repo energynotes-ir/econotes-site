@@ -7,19 +7,19 @@ export function resolveThemeColor(color: string): string {
 }
 
 export const themeColors = {
-  primary: cssColor("--ec-color-mint", "#76ABAE"),
+  primary: cssColor("--ec-color-mint", "#666765"),
   secondary: cssColor("--ec-color-coral", "#FF5722"),
-  accent: cssColor("--ec-color-blush", "#D2E1DF"),
-  positive: cssColor("--ec-color-mint", "#76ABAE"),
+  accent: cssColor("--ec-color-blush", "#E5E2DC"),
+  positive: cssColor("--ec-color-mint", "#666765"),
   negative: cssColor("--ec-color-coral", "#FF5722"),
   violet: cssColor("--ec-color-violet", "#806A70"),
-  cyan: cssColor("--ec-color-sage", "#4D777B"),
+  cyan: cssColor("--ec-color-sage", "#565D60"),
   orange: cssColor("--ec-color-orange", "#B84621"),
   gold: cssColor("--ec-color-cream", "#EFE8DD"),
   text: cssColor("--ec-color-charcoal", "#303841"),
-  muted: cssColor("--ec-color-muted", "#56636A"),
-  border: cssColor("--ec-color-line", "#C1CDCA"),
-  grid: cssColor("--ec-color-grid", "#D5DEDA"),
+  muted: cssColor("--ec-color-muted", "#5D5E5D"),
+  border: cssColor("--ec-color-line", "#C9C4BD"),
+  grid: cssColor("--ec-color-grid", "#DAD6D0"),
   surface: cssColor("--ec-color-panel", "#F8F4EE"),
 } as const;
 
@@ -29,7 +29,7 @@ export const chartColors = {
   axis: themeColors.text,
   grid: themeColors.grid,
   crosshair: themeColors.cyan,
-  reference: cssColor("--ec-color-faint", "#657378"),
+  reference: cssColor("--ec-color-faint", "#73716F"),
   event: themeColors.violet,
   anomaly: themeColors.orange,
   plot: themeColors.surface,

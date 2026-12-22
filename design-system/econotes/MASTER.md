@@ -19,24 +19,24 @@
 
 ### Color Palette
 
-The current reference image is the palette supplied on 21 December 2026. Its four sampled swatches are cream `#EFE8DD`, teal `#76ABAE`, charcoal `#303841`, and orange `#FF5722`. Supporting colors are derived for surfaces and readable text.
+The current palette follows the landing prototype: cream `#EFE8DD`, warm grays, charcoal `#303841`, and orange `#FF5722`. Supporting colors preserve readable text and distinguish chart series.
 
 | Role | Hex | CSS Variable |
 |------|-----|--------------|
 | Reference charcoal / text | `#303841` | `--text` |
 | Reference orange / warning signal | `#FF5722` | `--danger` |
 | Reference cream / canvas | `#EFE8DD` | `--bg` |
-| Reference teal / primary series | `#76ABAE` | `--mint` |
-| Sidebar / chrome | `#D2E1DF` | `--side` |
+| Neutral accent | `#666765` | `--mint` |
+| Sidebar / chrome | `#E5E2DC` | `--side` |
 | Panel | `#F8F4EE` | `--panel` |
 | Raised panel | `#FFFCF7` | `--panel-2` |
-| Border | `#C1CDCA` | `--line` |
-| Muted text | `#56636A` | `--muted` |
-| Comparison series | `#4D777B` | `--cyan` |
+| Border | `#C9C4BD` | `--line` |
+| Muted text | `#5D5E5D` | `--muted` |
+| Primary chart series | `#565D60` | `--cyan` |
 | Secondary series | `#806A70` | `--violet` |
 | Plot canvas | `#F8F4EE` | `--plot-bg` |
 
-**Color Notes:** Use teal for data context and the reference orange more visibly for primary actions, active navigation, and selected controls. Use dark ink on orange and darker derived ink for small text. Preserve labels and line styles so meaning never depends on color alone.
+**Color Notes:** Use gray for data context and orange for primary actions, active navigation, and selected controls. Use dark ink on orange and darker derived ink for small text. Preserve labels and line styles so meaning never depends on color alone.
 
 ### Typography
 
@@ -178,10 +178,10 @@ The current reference image is the palette supplied on 21 December 2026. Its fou
 
 ### Page Pattern
 
-**Pattern Name:** Macro Research Workspace
+**Pattern Name:** Macro Analysis Dashboard
 
-- **Information order:** source-aware headline and macro indicators, market risk measures, historical sensitivity and relationships, then the data catalog and methodology.
-- **Primary action:** open macro analysis; keep secondary navigation for the catalog and historical scenario tools.
+- **Information order:** a clear overview and ways to find topics or indicators, followed by trends and contextual analytical details when requested.
+- **Primary action:** help visitors find an indicator or topic; keep advanced relationships and historical scenario tools accessible without making them the starting point.
 - **Trust signals:** show source, frequency, observation date, sample size and calculation caveats in context. Never label descriptive estimates as validated forecasts.
 - **Navigation:** compact persistent sidebar with named analytical areas and a short list of quick-access series.
 

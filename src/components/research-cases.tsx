@@ -43,7 +43,7 @@ const definitions: CaseDefinition[] = [
     summary: "مقایسهٔ توصیفی تغییرهای دو سری در تاریخ‌های مشترک؛ نتیجه رابطهٔ علّی یا پیش‌بینی نیست.",
     method: "ابتدا سطح‌ها بر تاریخ مشاهدهٔ دقیق مشترک هم‌تراز می‌شوند. سپس بازده لگاریتمی بین دو مشاهدهٔ مشترکِ پی‌درپی محاسبه می‌شود. ضریب متحرک با پنجرهٔ ۶۰ زوج معتبر است.",
     limitations: [
-      "دلار آزاد در این پرونده قیمت USDT/تومان والکس است؛ نرخ اسکناس یا حواله نیست.",
+      "دلار آزاد در این تحلیل قیمت USDT/تومان والکس است؛ نرخ اسکناس یا حواله نیست.",
       "دادهٔ روزانه زمان انتشار منبع ندارد؛ این خروجی بازسازی اطلاعات در دسترسِ روز تصمیم نیست.",
       "روزهای پایانی جلسات دو بازار با هم منطبق نیستند. هر بازده نشان‌دهندهٔ فاصلهٔ واقعی میان دو تاریخ مشاهدهٔ مشترک است.",
       "همبستگی، حتی اگر زیاد باشد، تقدم علّی، قابلیت معامله یا پیش‌بینی را نشان نمی‌دهد.",
@@ -61,7 +61,7 @@ const definitions: CaseDefinition[] = [
     limitations: [
       "نرخ‌های تورم منتشرشده جایگزین سطح خام CPI نیستند و برای ادامهٔ سطح آن به‌کار نمی‌روند.",
       "در نبود زمان انتشار مشاهدات، دادهٔ گذشته را نمی‌توان به‌صورت آینده‌نگر بازسازی کرد؛ پوشش انتشار نمونه بالاتر آمده است.",
-      "نمونهٔ فصلی محدود است و این پرونده مبنای آزمون وقفه، برآورد اثر یا پیش‌بینی نیست.",
+      "نمونهٔ فصلی محدود است و این تحلیل مبنای آزمون وقفه، برآورد اثر یا پیش‌بینی نیست.",
       "تغییرهای هم‌زمان به‌تنهایی رابطهٔ علّی را اثبات نمی‌کنند.",
     ],
     leftId: "liquidity",
@@ -97,7 +97,7 @@ function CaseCard({ definition, series, onOpen }: { definition: CaseDefinition; 
     <div className="case-card-sample">
       {result ? <><strong>{formatNumber(result.observations.length)}</strong><span>زوج تغییر قابل‌محاسبه</span><small>{result.firstDate ? formatDate(result.firstDate) : "—"} تا {result.lastDate ? formatDate(result.lastDate) : "—"}</small></> : <span>یکی از سری‌های موردنیاز در این بسته موجود نیست.</span>}
     </div>
-    <button className="primary-button" onClick={onOpen} disabled={!complete}>باز کردن پرونده <ArrowLeft size={15} /></button>
+    <button className="primary-button" onClick={onOpen} disabled={!complete}>مشاهدهٔ تحلیل <ArrowLeft size={15} /></button>
   </article>;
 }
 
@@ -134,10 +134,10 @@ export default function ResearchCases({ series, snapshotAt, snapshotId, caseId, 
   const [copied, setCopied] = useState(false);
   const definition = definitions.find((item) => item.id === caseId);
   if (!definition) {
-    return <section className="research-cases" aria-label="پرونده‌های پژوهشی">
-      <div className="page-intro compact research-cases-intro"><div><div className="eyebrow"><span className="eyebrow-line" /> تحلیل کلان</div><h1>پرونده‌های پژوهشی</h1><p>هر پرونده پرسش، روش، دادهٔ پشتیبان و محدودیت‌های خودش را دارد. خروجی‌ها توصیفی‌اند و با بستهٔ دادهٔ مشخص قابل دریافت هستند.</p></div></div>
+    return <section className="research-cases" aria-label="تحلیل‌های آماده">
+      <div className="page-intro compact research-cases-intro"><div><div className="eyebrow"><span className="eyebrow-line" /> تحلیل کلان</div><h1>تحلیل‌های آماده</h1><p>روند شاخص‌ها را در تحلیل‌های تاریخی بررسی کنید؛ روش، محدودیت‌ها و دادهٔ هر تحلیل هم در دسترس‌اند.</p></div></div>
       <div className="research-case-grid">{definitions.map((item) => <CaseCard key={item.id} definition={item} series={series} onOpen={() => onOpenCase(item.id)} />)}</div>
-      <details className="panel advanced-tools"><summary>ابزارهای عمومی و تحلیل‌های تکمیلی</summary><p>این ابزارها برای کاوش عمومی‌اند. نتایج آن‌ها جای روش ثابت پرونده‌های بالا را نمی‌گیرند.</p><div>
+      <details className="panel advanced-tools"><summary>ابزارهای تحلیل بیشتر</summary><p>برای بررسی شاخص‌های دلخواه و سناریوهای تاریخی از این ابزارها استفاده کنید.</p><div>
         <button className="outline-button" onClick={() => { window.location.hash = "#/analysis/tools/relationships"; }}>روابط دلخواه</button>
         <button className="outline-button" onClick={() => { window.location.hash = "#/analysis/tools/scenario"; }}>سناریوی تاریخی</button>
       </div></details>
@@ -147,7 +147,7 @@ export default function ResearchCases({ series, snapshotAt, snapshotId, caseId, 
   const left = series.find((item) => item.id === definition.leftId);
   const right = series.find((item) => item.id === definition.rightId);
   if (!left || !right || !left.points.length || !right.points.length) {
-    return <section className="research-cases"><button className="text-action" onClick={() => onOpenCase()}><ArrowRight size={15} /> فهرست پرونده‌ها</button><div className="panel research-empty" role="status"><h1>{definition.title}</h1><strong>insufficient_data</strong><p>برای بازتولید این پرونده، سری‌های {definition.leftId} و {definition.rightId} لازم‌اند. در بستهٔ فعلی حداقل یکی در دسترس نیست.</p></div></section>;
+    return <section className="research-cases"><button className="text-action" onClick={() => onOpenCase()}><ArrowRight size={15} /> فهرست تحلیل‌ها</button><div className="panel research-empty" role="status"><h1>{definition.title}</h1><strong>دادهٔ ناکافی</strong><p>برای این تحلیل، سری‌های {definition.leftId} و {definition.rightId} لازم‌اند. در بستهٔ فعلی حداقل یکی در دسترس نیست.</p></div></section>;
   }
 
   const selectedRange = range === undefined ? definition.defaultRange : range;
@@ -183,16 +183,16 @@ export default function ResearchCases({ series, snapshotAt, snapshotId, caseId, 
     } catch { setCopied(false); }
   };
 
-  return <section className="research-cases" aria-label={`پروندهٔ ${definition.title}`}>
+  return <section className="research-cases" aria-label={`تحلیل ${definition.title}`}>
     <header className="research-case-header">
-      <div><div className="eyebrow"><span className="eyebrow-line" /> پروندهٔ پژوهشی · توصیفی</div><h1>{definition.title}</h1><p>{definition.question}</p></div>
+      <div><div className="eyebrow"><span className="eyebrow-line" /> تحلیل تاریخی · توصیفی</div><h1>{definition.title}</h1><p>{definition.question}</p></div>
       <span className="badge badge-accent">روش {isQuarterly ? "فصلی" : "روزانه"}</span>
     </header>
 
     <div className="research-case-toolbar">
-      <button className="text-action" onClick={() => onOpenCase()}><ArrowRight size={15} /> فهرست پرونده‌ها</button>
+      <button className="text-action" onClick={() => onOpenCase()}><ArrowRight size={15} /> فهرست تحلیل‌ها</button>
       <div className="research-actions">
-        <button className="outline-button" onClick={() => void copyLink()}><Clipboard size={14} />{copied ? "پیوند کپی شد" : "کپی پیوند پرونده"}</button>
+        <button className="outline-button" onClick={() => void copyLink()}><Clipboard size={14} />{copied ? "پیوند کپی شد" : "کپی پیوند تحلیل"}</button>
         <button className="outline-button" onClick={() => downloadCsv(definition.id, csvRows)}><Download size={14} /> دریافت CSV</button>
         <button className="outline-button" onClick={downloadManifest}><FileJson size={14} /> داده و شناسنامهٔ JSON</button>
       </div>
@@ -211,7 +211,7 @@ export default function ResearchCases({ series, snapshotAt, snapshotId, caseId, 
 
     <div className="panel research-controls">
       <div><strong>بازهٔ داده</strong><span>بازه از آخرین مشاهدهٔ مشترک محاسبه می‌شود؛ اگر روز متناظر وجود نداشته باشد، آخرین روز ماه مبناست.</span></div>
-      <div className="period-tabs" role="group" aria-label="بازهٔ دادهٔ پرونده">
+      <div className="period-tabs" role="group" aria-label="بازهٔ دادهٔ تحلیل">
         {([1, 3, 12, null] as const).map((value) => <button key={String(value)} type="button" aria-pressed={selectedRange === value} className={selectedRange === value ? "selected" : ""} onClick={() => onRangeChange(value)}>{value === null ? "کل دوره" : `${formatNumber(value)} ماه`}</button>)}
       </div>
       {snapshotAt && <small>زمان ساخت snapshot داده: {formatDate(snapshotAt.slice(0, 10))}</small>}

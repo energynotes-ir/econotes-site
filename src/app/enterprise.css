@@ -2348,3 +2348,25 @@ body { color: var(--text); }
   background: var(--ec-color-coral);
   border-color: var(--ec-color-coral);
 }
+
+.overview-card-heading p, .overview-card-count,
+.overview-metric-meta, .overview-metric-value small,
+.overview-metric-delta small { font-size: 11px; }
+.overview-metric-evidence .overview-metric-meta { font-size: 11px; }
+.overview-metric-name { font-size: 13px; }
+.overview-metric-value { font-size: 20px; }
+.overview-metric-delta .trend { font-size: 12px; }
+.overview-metric-evidence { gap: 6px 12px; }
+.overview-metric-open { min-width: 40px; min-height: 40px; }
+.overview-intro { min-height: 0; margin-bottom: 30px; }
+.overview-intro p { max-width: 620px; }
+@media (max-width: 630px) {
+  .overview-intro + .section-title { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .overview-intro + .section-title > div:first-child { flex-wrap: wrap; }
+  .catalog-toolbar { gap: 10px; }
+  .catalog-toolbar .search-box { flex: 1; min-width: 0; }
+  .catalog-toolbar > span { flex: 0 0 auto; white-space: nowrap; }
+  .catalog-evidence-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .catalog-evidence-grid > div { padding: 10px; }
+  .catalog-evidence-grid strong { font-size: 16px; }
+}

@@ -2,7 +2,7 @@
 
 ## Purpose and audience
 
-Serve macroeconomic analysts, portfolio managers and finance leaders who need a traceable view of Iran's economy and broad market conditions. Keep the product focused on macro relationships rather than individual-stock recommendations.
+Help a broad Persian-speaking audience understand and analyze Iran's economy and markets, with deeper tools available to professionals. The product offers an accessible macroeconomic view; publishing research is not its objective. Keep sources and limitations traceable and avoid individual-stock recommendations.
 
 ## Visual hierarchy
 
@@ -31,7 +31,7 @@ Serve macroeconomic analysts, portfolio managers and finance leaders who need a 
 
 ## Active visual override (2026-12-20)
 
-Use the image-derived paper palette from the master file for all dashboard surfaces and chart canvases. Use teal for active states, charcoal for text and orange for cautions and negative changes. Chart lines use darker derived shades for visibility on light surfaces; distinguish events and anomalies with labels and marks as well as color. Plot backgrounds, tooltips, axes and legends use the same surface tokens as the shell.
+Use the cream, gray and orange palette from the master file for dashboard surfaces and chart canvases. Use charcoal for text and orange for active states, cautions and negative changes. Chart lines use darker derived shades for visibility on light surfaces; distinguish events and anomalies with labels and marks as well as color. Plot backgrounds, tooltips, axes and legends use the same surface tokens as the shell.
 
 ## Applied card rework
 
