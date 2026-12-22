@@ -10,15 +10,19 @@ export function startLandingScene() {
   let width = 0;
   let height = 0;
   let points = [];
+  let chartGroups = [];
   let progress = 0;
   let animation = 0;
   let visible = true;
   let lastTime = 0;
   let burstStarted = null;
   let formed = false;
+  let colors;
 
   const clamp = (value, minimum = 0, maximum = 1) => Math.max(minimum, Math.min(maximum, value));
   const smooth = (value) => { const step = clamp(value); return step * step * (3 - 2 * step); };
+  const channels = (value) => value.match(/[\da-f]{2}/gi).map((part) => parseInt(part, 16));
+  const rgba = (color, opacity) => `rgba(${color.join(',')},${opacity})`;
 
   function wordPoints() {
     const buffer = document.createElement('canvas');
@@ -28,7 +32,7 @@ export function startLandingScene() {
     buffer.height = Math.ceil(height);
     const drawing = buffer.getContext('2d', { willReadFrequently: true });
     drawing.fillStyle = '#fff';
-    drawing.font = `700 ${fontSize}px Rooyin, monospace`;
+    drawing.font = `700 ${fontSize}px ${getComputedStyle(stage).getPropertyValue('--font-display').trim()}`;
     drawing.textAlign = 'center';
     drawing.textBaseline = 'middle';
     drawing.fillText('ECONOTES', width / 2, height * .49);
@@ -51,14 +55,31 @@ export function startLandingScene() {
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);
     context.setTransform(density, 0, 0, density, 0, 0);
+    const palette = getComputedStyle(stage);
+    const color = (name) => channels(palette.getPropertyValue(`--ec-landing-${name}`).trim());
+    colors = { paper: color('paper'), chart: color('chart'), pulse: color('pulse'), orange: color('orange'), spark: color('spark'), sparkLight: color('spark-light'), glow: color('glow') };
     const targets = wordPoints();
     const count = Math.min(targets.length, width < 700 ? 780 : 1350);
+    const chartCount = width < 700 ? 2 : 3;
+    const chartSize = 8;
+    chartGroups = Array.from({ length: chartCount }, (_, index) => {
+      const chartWidth = Math.min(width * (width < 700 ? .22 : .18), 220);
+      const centerX = width * (index % 2 === 0 ? .17 : .83);
+      const centerY = height * (.25 + (index / Math.max(chartCount - 1, 1)) * .5);
+      return { start: index * chartSize, size: chartSize, centerX, centerY, width: chartWidth, slope: (Math.random() - .5) * .65, phase: Math.random() * Math.PI * 2 };
+    });
     points = Array.from({ length: count }, (_, index) => {
       const target = targets[Math.floor(index * targets.length / count)];
       const strand = index % 5;
-      const x = Math.random() * width;
+      let x = Math.random() * width;
       const wave = Math.sin(x / width * (7 + strand) + strand * 1.8) * height * .11;
-      const y = height * (.15 + strand * .17) + wave + (Math.random() - .5) * height * .20;
+      let y = height * (.15 + strand * .17) + wave + (Math.random() - .5) * height * .20;
+      const group = chartGroups[Math.floor(index / chartSize)];
+      if (group) {
+        const step = (index % chartSize) / (chartSize - 1) - .5;
+        x = group.centerX + step * group.width;
+        y = group.centerY + step * group.width * group.slope + Math.sin(step * 9 + group.phase) * 9;
+      }
       return { x, y: clamp(y, 0, height), target, phase: Math.random() * Math.PI * 2, speed: .4 + Math.random() * .6, accent: Math.random() > .91, radius: .9 + Math.random() * .8 };
     });
     draw(0);
@@ -98,9 +119,9 @@ export function startLandingScene() {
         const radius = (20 + smooth(phase) * Math.max(width, height) * .52);
         const fade = 1 - smooth((phase - .35) / .65);
         context.save();
-        context.strokeStyle = `rgba(255, 111, 48, ${fade * .95 * energy})`;
+        context.strokeStyle = rgba(colors.pulse, fade * .95 * energy);
         context.lineWidth = 4 - phase;
-        context.shadowColor = '#ff5722';
+        context.shadowColor = rgba(colors.orange, 1);
         context.shadowBlur = 18;
         context.beginPath();
         context.ellipse(width * .5, height * .49, radius, radius * .55, 0, 0, Math.PI * 2);
@@ -138,24 +159,24 @@ export function startLandingScene() {
 
     if (morph < .82) {
       context.lineWidth = .6;
-      const stride = width < 700 ? 7 : 8;
-      for (let index = 0; index < positions.length - stride; index += stride) {
-        const current = positions[index];
-        const next = positions[index + stride];
-        const distance = Math.hypot(current.x - next.x, current.y - next.y);
-        if (distance < width * .18) {
-          context.strokeStyle = `rgba(153,202,199,${.3 * (1 - morph)})`;
-          context.beginPath(); context.moveTo(current.x, current.y); context.lineTo(next.x, next.y); context.stroke();
-        }
+      context.strokeStyle = rgba(colors.chart, .48 * (1 - morph));
+      for (const group of chartGroups) {
+        const chartPoints = positions.slice(group.start, group.start + group.size);
+        if (chartPoints.length < 2) continue;
+        context.beginPath();
+        context.moveTo(chartPoints[0].x, chartPoints[0].y);
+        for (const point of chartPoints.slice(1)) context.lineTo(point.x, point.y);
+        context.stroke();
       }
     }
     for (const item of positions) {
       const opacity = .62 + morph * .34;
       const sparkleWave = Math.sin(time * .005 * item.point.speed + item.point.phase * 3 + item.point.target.x * .026);
       const sparkle = energy * Math.pow(clamp((sparkleWave - .86) / .14), 2);
-      context.fillStyle = item.glow > .18 || sparkle > .12 ? `rgba(255,${Math.round(118 + sparkle * 68)},${Math.round(58 + sparkle * 48)},${opacity})` : item.point.accent && morph < .75 ? `rgba(255,132,83,${opacity})` : `rgba(232,245,235,${opacity})`;
+      const sparkColor = colors.pulse.map((channel, index) => Math.round(channel + (colors.sparkLight[index] - channel) * sparkle));
+      context.fillStyle = item.glow > .18 || sparkle > .12 ? rgba(sparkColor, opacity) : item.point.accent && morph < .75 ? rgba(colors.spark, opacity) : rgba(colors.paper, opacity);
       if (sparkle > .3 || item.glow > .3) {
-        context.shadowColor = '#ff8244';
+        context.shadowColor = rgba(colors.glow, 1);
         context.shadowBlur = 9 * Math.max(sparkle, item.glow);
       }
       context.beginPath(); context.arc(item.x, item.y, item.point.radius + morph * .25 + item.glow + sparkle * 1.1, 0, Math.PI * 2); context.fill();

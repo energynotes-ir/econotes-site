@@ -1727,7 +1727,13 @@ html, body {
     repeating-linear-gradient(0deg, color-mix(in srgb, var(--palette-charcoal) 5%, transparent) 0 1px, transparent 1px 4px);
 }
 body { color: var(--text); }
-.sidebar, .topbar { background: var(--side); border-color: var(--line); }
+.sidebar, .topbar {
+  background-color: var(--side);
+  background-image:
+    radial-gradient(ellipse at 15% 10%, color-mix(in srgb, var(--panel-2) 32%, transparent), transparent 65%),
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--palette-charcoal) 5%, transparent) 0 1px, transparent 1px 4px);
+  border-color: var(--line);
+}
 .panel, .market-card, .sidebar-bottom { background: var(--panel); border-color: var(--line); }
 .panel:hover, .market-card:hover { border-color: color-mix(in srgb, var(--mint) 55%, var(--line)); }
 .nav-item:hover, .nav-item.active { background: var(--panel-2); }
@@ -1745,8 +1751,8 @@ body { color: var(--text); }
 .overview-sparkline, .chart-placeholder, .chart-empty { background: var(--plot-bg); }
 
 /* Neutralize legacy light-workspace rules below while retaining their layout. */
-.topbar { background: var(--side); box-shadow: 0 1px 0 rgba(0, 0, 0, .2); }
-.sidebar { background: var(--side); border-left-color: var(--line); }
+.topbar { box-shadow: 0 1px 0 rgba(0, 0, 0, .2); }
+.sidebar { border-left-color: var(--line); }
 .brand-mark { border-color: var(--line); color: var(--text); background: var(--panel); }
 .brand strong, .sidebar-bottom strong { color: var(--text); }
 .brand span, .side-caption, .sidebar-bottom span, .nav-item { color: var(--muted); }

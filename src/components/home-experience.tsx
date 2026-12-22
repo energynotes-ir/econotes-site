@@ -28,7 +28,7 @@ function Landing() {
           <a className="landing-toplink" href="#/overview">ورود به داشبورد <span aria-hidden="true">↖</span></a>
         </header>
         <div className="landing-intro">
-          <p className="landing-intro-label">داستان هر عدد، فراتر از یک عدد است.</p>
+          <p className="landing-intro-label">به گفتهٔ هال واریان، توانایی درک داده‌ها و استخراج ارزش از آن‌ها مهارتی مهم است.</p>
           <h1>اقتصاد را<br /><span>جور دیگری ببین.</span></h1>
           <p className="landing-intro-copy">از میان هزاران نقطه، تصویری روشن‌تر بساز.</p>
           <a className="landing-enter" href="#/overview"><span>کاوش در اکونوتس</span><span className="landing-enter-arrow" aria-hidden="true">↖</span></a>

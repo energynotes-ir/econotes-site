@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import "@fontsource/vazirmatn/400.css";
 import "@fontsource/vazirmatn/500.css";
 import "@fontsource/vazirmatn/600.css";
@@ -7,6 +8,15 @@ import "./palette.css";
 import "./globals.css";
 import "./enterprise.css";
 import "./typography.css";
+
+const rooyin = localFont({
+  src: [
+    { path: "../../public/fonts/rooyin-regular.woff2", weight: "400", style: "normal" },
+    { path: "../../public/fonts/rooyin-bold.woff2", weight: "700", style: "normal" },
+  ],
+  variable: "--font-rooyin",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://econotes.ir"),
@@ -18,5 +28,5 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="fa" dir="rtl"><body suppressHydrationWarning>{children}</body></html>;
+  return <html lang="fa" dir="rtl" className={rooyin.variable}><body suppressHydrationWarning>{children}</body></html>;
 }

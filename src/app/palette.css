@@ -23,4 +23,16 @@
   --ec-color-accent-ink: #454A4C;
   --ec-color-danger-ink: #A3310D;
   --ec-color-on-orange: #1C2229;
+
+  --ec-landing-ink: #302E2B;
+  --ec-landing-highlight: #45413B;
+  --ec-landing-shadow: #242321;
+  --ec-landing-paper: #EFE8DD;
+  --ec-landing-muted: #C9C0B3;
+  --ec-landing-orange: #FF5722;
+  --ec-landing-chart: #E2DACD;
+  --ec-landing-pulse: #FF6F30;
+  --ec-landing-spark: #FF8453;
+  --ec-landing-spark-light: #FFBA6A;
+  --ec-landing-glow: #FF8244;
 }
