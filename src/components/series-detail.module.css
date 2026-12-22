@@ -71,7 +71,7 @@
   display: block;
   margin-top: 5px;
   color: var(--muted, #8d817c);
-  font: 10px/1.7 Vazirmatn, sans-serif;
+  font: 10px/1.7 var(--font-body);
 }
 
 .metadataPanel {

@@ -15,6 +15,11 @@ const ReactECharts = dynamic(() => import("echarts-for-react"), { ssr: false });
 const chartGroups = new Map<string, Set<EChartsType>>();
 const synchronizingCharts = new WeakSet<EChartsType>();
 
+function getChartFontFamily() {
+  if (typeof document === "undefined") return "sans-serif";
+  return getComputedStyle(document.documentElement).getPropertyValue("--font-body").trim() || "sans-serif";
+}
+
 function formatTimestamp(timestamp: string) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(timestamp)) return formatDate(timestamp);
   const value = new Date(timestamp);
@@ -104,6 +109,7 @@ export default function Chart({
   sampleWindow,
 }: Props) {
   const chartRef = useRef<EChartsType | null>(null);
+  const chartFontFamily = getChartFontFamily();
   const resolvedChartColors = Object.fromEntries(
     Object.entries(chartColors).map(([key, value]) => [key, resolveThemeColor(value)]),
   ) as typeof chartColors;
@@ -311,7 +317,7 @@ export default function Chart({
       borderRadius: 9,
       padding: [10, 12],
       extraCssText: "box-shadow:0 14px 34px rgba(114,104,103,.18);",
-      textStyle: { color: resolvedChartColors.tooltipText, fontFamily: "Vazirmatn", fontSize: 12 },
+      textStyle: { color: resolvedChartColors.tooltipText, fontFamily: chartFontFamily, fontSize: 12 },
       axisPointer: {
         type: "cross",
         snap: true,
@@ -402,7 +408,7 @@ export default function Chart({
       axisTick: { show: false },
       axisLabel: {
         color: resolvedChartColors.muted,
-        fontFamily: "Vazirmatn",
+        fontFamily: chartFontFamily,
         fontSize: 10,
         formatter: (value: string | number) => annualPeriod ? String(new Date(value).getUTCFullYear()) : formatAxisDate(value, dateSpanDays),
         hideOverlap: true,
@@ -424,12 +430,12 @@ export default function Chart({
       name: mini || !unit ? undefined : unit,
       nameLocation: "end",
       nameGap: 9,
-      nameTextStyle: { color: resolvedChartColors.muted, fontFamily: "Vazirmatn", fontSize: 10 },
+      nameTextStyle: { color: resolvedChartColors.muted, fontFamily: chartFontFamily, fontSize: 10 },
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: {
         color: resolvedChartColors.muted,
-        fontFamily: "Vazirmatn",
+        fontFamily: chartFontFamily,
         fontSize: 10,
         margin: 9,
         formatter: (value: number) => Math.abs(value) >= 1e6

@@ -229,7 +229,7 @@
   min-height: 26px;
   margin: 10px 3px 7px;
   color: var(--muted);
-  font: 11px/1.5 Vazirmatn, sans-serif;
+  font: 11px/1.5 var(--font-body);
 }
 
 .legendItem {

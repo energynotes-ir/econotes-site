@@ -1,0 +1,26 @@
+@font-face {
+  font-family: "Rooyin";
+  src: url("/fonts/rooyin-regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Rooyin";
+  src: url("/fonts/rooyin-bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  --font-body: "Vazirmatn", Tahoma, sans-serif;
+  --font-display: "Rooyin", var(--font-body);
+}
+
+body {
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}

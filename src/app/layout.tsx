@@ -6,6 +6,7 @@ import "@fontsource/vazirmatn/700.css";
 import "./palette.css";
 import "./globals.css";
 import "./enterprise.css";
+import "./typography.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://econotes.ir"),

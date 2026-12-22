@@ -596,7 +596,7 @@ a:focus-visible {
 }
 .brand-mark { border-color: #A8DDCF; color: #BDE8D9; }
 .brand strong { color: #FFFFFF; }
-.brand span { color: #C3D2E6; font: 10px Vazirmatn, Tahoma, sans-serif; letter-spacing: 0; }
+.brand span { color: #C3D2E6; font: 10px var(--font-body); letter-spacing: 0; }
 .side-caption { color: #AFC1D8; }
 .nav-item { color: #D3DEEB; }
 .nav-item:hover,
@@ -1122,7 +1122,7 @@ a:focus-visible {
   border-radius: 7px;
   background: var(--panel);
   color: var(--text);
-  font: 11px Vazirmatn, sans-serif;
+  font: 11px var(--font-body);
 }
 
 .detail-period-custom-form input:focus-visible {
@@ -1994,7 +1994,7 @@ body { color: var(--text); }
   direction: ltr;
   font: 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-.chart-empty strong { color: var(--text); font: 700 12px/1.6 Vazirmatn, sans-serif; }
+.chart-empty strong { color: var(--text); font: 700 12px/1.6 var(--font-body); }
 .chart-empty small { color: var(--faint); font-size: 10px; line-height: 1.8; }
 
 /* Shared empty-state language for data, analysis and private watchlist gaps. */
@@ -2074,22 +2074,6 @@ body { color: var(--text); }
 
 
 /* Paper theme finishing pass for older workspace selectors. */
-@font-face {
-  font-family: "Rooyin";
-  src: url("/fonts/rooyin-regular.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Rooyin";
-  src: url("/fonts/rooyin-bold.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
-}
-
 :root {
   --bg: var(--ec-color-cream);
   --side: var(--ec-color-blush);
@@ -2113,14 +2097,6 @@ body { color: var(--text); }
   --palette-cream: var(--ec-color-cream);
   --palette-sage: var(--ec-color-mint);
   --palette-orange: var(--ec-color-orange);
-  --font-display: "Rooyin", Vazirmatn, Tahoma, sans-serif;
-  --font-body: Vazirmatn, Tahoma, sans-serif;
-}
-
-body {
-  font-family: var(--font-body);
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 
 .brand strong,
